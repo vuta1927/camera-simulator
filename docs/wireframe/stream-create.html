@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CamSim — New Stream</title>
+<!-- WIREFRAME: stream-create.html — create/edit stream modal over dimmed dashboard.
+     TWO annotated variants stacked in the scroll area (one dialog at a time in the real build):
+     VARIANT A — source type VIDEO FILE: COPY mode active → encoding fieldset disabled (guidelines §5.4: dim, never hide).
+     VARIANT B — source type EXTERNAL PUBLISHER: file/mode/encoding/audio/loop sections replaced by
+     publish-URL panel + optional publish auth (guidelines §5.11 — sections swapped, not disabled). -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    canvas:'#090C12', surface:'#0F141A', raised:'#0D1117',
+    ink:'#E4EAF2', inkmut:'#8A96A8', inkfaint:'#5C6878',
+    line:'#212936', lineinput:'#272F3E',
+    signal:'#22D3EE', onsignal:'#0A0F14',
+    sec:'#1C2330', mut:'#181E29', acc:'#202836',
+    run:'#33D28F', stopg:'#828D9D', err:'#EE4A4A', warn:'#F6B41F',
+  },
+  fontFamily: {
+    display:['"Space Grotesk"','sans-serif'],
+    sans:['"IBM Plex Sans"','system-ui','sans-serif'],
+    mono:['"JetBrains Mono"','ui-monospace','monospace'],
+  },
+}}}
+</script>
+<style>
+  body{-webkit-font-smoothing:antialiased}
+  ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#212936;border-radius:5px}
+  .field{height:36px;background:#0F141A;border:1px solid #272F3E;border-radius:6px;width:100%;padding:0 12px;color:#E4EAF2;font-size:14px}
+  .field:focus{outline:2px solid #22D3EE;outline-offset:1px;border-color:transparent}
+  select.field{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5' stroke='%238A96A8' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+  .lbl{display:block;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8A96A8;margin-bottom:8px}
+</style>
+</head>
+<body class="bg-canvas font-sans text-[14px] leading-[22px] text-ink">
+
+<!-- Dimmed dashboard hint behind the modal -->
+<div class="fixed inset-0 overflow-hidden opacity-40 blur-[1px]" aria-hidden="true">
+  <div class="border-b border-line"><div class="mx-auto flex h-14 max-w-[1280px] items-center px-6">
+    <div class="h-7 w-7 rounded-md border-2 border-signal/60"></div>
+    <div class="ml-3 h-3 w-24 rounded bg-acc"></div>
+    <div class="ml-auto h-8 w-28 rounded-md bg-signal/40"></div>
+  </div></div>
+  <div class="mx-auto grid max-w-[1280px] grid-cols-3 gap-4 px-6 py-8">
+    <div class="h-64 rounded-lg border border-line bg-surface"></div>
+    <div class="h-64 rounded-lg border border-line bg-surface"></div>
+    <div class="h-64 rounded-lg border border-line bg-surface"></div>
+  </div>
+</div>
+
+<!-- ============ MODAL OVERLAY (guidelines §5.5: 640px, backdrop 70%) ============ -->
+<div class="fixed inset-0 z-50 flex flex-col items-center gap-3 overflow-y-auto bg-[#05070B]/70 p-4 py-10">
+
+  <!-- wireframe annotation (not part of the product UI) -->
+  <p class="w-full max-w-[640px] font-mono text-[11px] uppercase tracking-[0.15em] text-inkfaint">Variant A — source type: video file</p>
+
+  <div role="dialog" aria-modal="true" aria-labelledby="dlg-title"
+       class="w-full max-w-[640px] rounded-lg border border-line bg-raised shadow-[0_16px_48px_rgba(2,6,12,0.6)]">
+
+    <!-- Modal header -->
+    <div class="flex items-start justify-between border-b border-line p-6 pb-5">
+      <div>
+        <h1 id="dlg-title" class="font-display text-[20px] font-semibold leading-7">New stream</h1>
+        <p class="mt-1 text-[13px] text-inkmut">Serve a video file as a simulated RTSP camera.</p>
+      </div>
+      <button class="rounded-md p-1.5 text-inkmut hover:bg-acc hover:text-ink" aria-label="Close dialog">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="m2 2 10 10M12 2 2 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <form class="space-y-5 p-6">
+
+      <!-- SOURCE TYPE segmented toggle (first field — guidelines §5.4/§5.11) -->
+      <div>
+        <span class="lbl">Source type</span>
+        <div class="grid grid-cols-2 gap-1 rounded-md border border-line bg-surface p-1" role="tablist" aria-label="Source type">
+          <button type="button" role="tab" aria-selected="true"
+                  class="rounded-[5px] bg-signal py-1.5 font-mono text-[12px] font-medium uppercase tracking-wider text-onsignal">Video file</button>
+          <button type="button" role="tab" aria-selected="false"
+                  class="rounded-[5px] py-1.5 font-mono text-[12px] font-medium uppercase tracking-wider text-inkmut hover:bg-acc hover:text-ink">External publisher</button>
+        </div>
+        <p class="mt-1.5 text-[13px] text-inkmut">Loop an uploaded video file as the camera signal.</p>
+      </div>
+
+      <!-- Name + path -->
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label class="lbl" for="f-name">Stream name</label>
+          <input id="f-name" class="field" type="text" value="cam-lobby-01" placeholder="e.g. cam-lobby-01">
+        </div>
+        <div>
+          <label class="lbl" for="f-path">Path</label>
+          <input id="f-path" class="field font-mono text-[13px]" type="text" value="lobby-01" placeholder="auto from name">
+          <p class="mt-1.5 truncate font-mono text-[11px] text-inkfaint">→ rtsp://10.0.4.12:8554/<span class="text-signal">lobby-01</span></p>
+        </div>
+      </div>
+
+      <!-- Source video: select + dropzone -->
+      <div>
+        <label class="lbl" for="f-src">Source video</label>
+        <select id="f-src" class="field font-mono text-[13px]">
+          <option>lobby-day-1080p.mp4 · H.264 · 04:12 · 812 MB</option>
+          <option>parking-4k-25fps.mkv · H.265 · 10:30 · 3.1 GB</option>
+          <option>warehouse-720p.mp4 · H.264 · 02:45 · 240 MB</option>
+        </select>
+        <!-- Upload dropzone -->
+        <div class="mt-3 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-lineinput bg-surface/50 px-4 py-6 text-center transition hover:border-signal/50 hover:bg-signal/5"
+             role="button" tabindex="0" aria-label="Upload a new video file">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="text-inkmut">
+            <path d="M12 15V4m0 0L8 8m4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <p class="text-[13px]"><span class="font-medium text-signal">Upload a file</span> <span class="text-inkmut">or drag &amp; drop</span></p>
+          <p class="font-mono text-[11px] text-inkfaint">mp4 · mkv · mov · avi — up to 4 GB</p>
+        </div>
+      </div>
+
+      <!-- Mode segmented toggle -->
+      <div>
+        <span class="lbl">Mode</span>
+        <div class="grid grid-cols-2 gap-1 rounded-md border border-line bg-surface p-1" role="tablist" aria-label="Stream mode">
+          <button type="button" role="tab" aria-selected="true"
+                  class="rounded-[5px] bg-signal py-1.5 font-mono text-[12px] font-medium uppercase tracking-wider text-onsignal">Copy</button>
+          <button type="button" role="tab" aria-selected="false"
+                  class="rounded-[5px] py-1.5 font-mono text-[12px] font-medium uppercase tracking-wider text-inkmut hover:bg-acc hover:text-ink">Transcode</button>
+        </div>
+        <p class="mt-1.5 text-[13px] text-inkmut">Repackage the source stream as-is — no re-encoding, near-zero CPU.</p>
+      </div>
+
+      <!-- ENCODING FIELDSET — disabled in copy mode (opacity .45, pointer-events none, kept visible) -->
+      <fieldset disabled aria-disabled="true" class="pointer-events-none space-y-5 rounded-lg border border-line bg-surface/40 p-4 opacity-45">
+        <legend class="px-1 font-mono text-[11px] uppercase tracking-[0.12em] text-inkmut">Encoding</legend>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label class="lbl" for="f-codec">Video codec</label>
+            <select id="f-codec" class="field font-mono text-[13px]"><option>H.264 (libx264)</option><option>H.265 (libx265)</option></select>
+          </div>
+          <div>
+            <label class="lbl" for="f-res">Resolution</label>
+            <select id="f-res" class="field font-mono text-[13px]"><option>1920×1080</option><option>1280×720</option><option>3840×2160</option><option>640×480</option></select>
+          </div>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-3">
+          <div>
+            <label class="lbl" for="f-fps">Frame rate</label>
+            <div class="relative">
+              <input id="f-fps" class="field pr-12 font-mono text-[13px]" type="text" value="30">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-inkfaint">fps</span>
+            </div>
+          </div>
+          <div>
+            <label class="lbl" for="f-br">Bitrate</label>
+            <div class="relative">
+              <input id="f-br" class="field pr-14 font-mono text-[13px]" type="text" value="4000">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-inkfaint">kbps</span>
+            </div>
+          </div>
+          <div>
+            <label class="lbl" for="f-gop">GOP size</label>
+            <div class="relative">
+              <input id="f-gop" class="field pr-16 font-mono text-[13px]" type="text" value="60">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-inkfaint">frames</span>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <!-- Disabled-state explainer, outside the dimmed fieldset so it stays readable -->
+      <p class="-mt-3 flex items-start gap-2 text-[13px] text-inkmut">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" class="mt-[3px] shrink-0"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.8" r=".9" fill="currentColor"/></svg>
+        Encoding settings are ignored in copy mode — switch to <span class="font-medium text-ink">Transcode</span> to re-encode the source.
+      </p>
+
+      <!-- Audio radio row -->
+      <div>
+        <span class="lbl">Audio</span>
+        <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Audio handling">
+          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-signal bg-signal/10 py-2 text-[13px] font-medium text-signal">
+            <span class="flex h-4 w-4 items-center justify-center rounded-full border-2 border-signal"><span class="h-1.5 w-1.5 rounded-full bg-signal"></span></span>
+            Copy
+          </label>
+          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-lineinput py-2 text-[13px] text-inkmut hover:border-inkfaint hover:text-ink">
+            <span class="h-4 w-4 rounded-full border-2 border-lineinput"></span>
+            AAC
+          </label>
+          <label class="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-lineinput py-2 text-[13px] text-inkmut hover:border-inkfaint hover:text-ink">
+            <span class="h-4 w-4 rounded-full border-2 border-lineinput"></span>
+            None
+          </label>
+        </div>
+      </div>
+
+      <!-- Validation example (guidelines §5.4) -->
+      <div>
+        <label class="lbl" for="f-dup">Loop playback</label>
+        <label class="flex items-center gap-3 text-[13px] text-inkmut">
+          <span class="relative inline-flex h-5 w-9 items-center rounded-full bg-signal"><span class="absolute right-0.5 h-4 w-4 rounded-full bg-onsignal"></span></span>
+          Restart the video from the beginning when it ends
+        </label>
+      </div>
+
+    </form>
+
+    <!-- Modal footer -->
+    <div class="flex items-center justify-end gap-3 border-t border-line p-6 pt-5">
+      <button class="inline-flex h-9 items-center rounded-md bg-sec px-4 font-medium text-ink hover:bg-acc">Cancel</button>
+      <button class="inline-flex h-9 items-center gap-2 rounded-md bg-signal px-4 font-medium text-onsignal hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Create stream
+      </button>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       VARIANT B — SOURCE TYPE: EXTERNAL PUBLISHER (guidelines §5.11)
+       File/mode/encoding/audio/loop sections are REPLACED (not disabled)
+       by the publish-URL panel + optional publish auth.
+       ================================================================ -->
+  <p class="mt-6 w-full max-w-[640px] font-mono text-[11px] uppercase tracking-[0.15em] text-inkfaint">Variant B — source type: external publisher</p>
+
+  <div role="dialog" aria-modal="true" aria-labelledby="dlg-title-b"
+       class="w-full max-w-[640px] rounded-lg border border-line bg-raised shadow-[0_16px_48px_rgba(2,6,12,0.6)]">
+
+    <!-- Modal header -->
+    <div class="flex items-start justify-between border-b border-line p-6 pb-5">
+      <div>
+        <h1 id="dlg-title-b" class="font-display text-[20px] font-semibold leading-7">New stream</h1>
+        <p class="mt-1 text-[13px] text-inkmut">Open an RTSP path and let an external encoder publish into it.</p>
+      </div>
+      <button class="rounded-md p-1.5 text-inkmut hover:bg-acc hover:text-ink" aria-label="Close dialog">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="m2 2 10 10M12 2 2 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <form class="space-y-5 p-6">
+
+      <!-- Source type toggle — EXTERNAL PUBLISHER active -->
+      <div>
+        <span class="lbl">Source type</span>
+        <div class="grid grid-cols-2 gap-1 rounded-md border border-line bg-surface p-1" role="tablist" aria-label="Source type">
+          <button type="button" role="tab" aria-selected="false"
+                  class="rounded-[5px] py-1.5 font-mono text-[12px] font-medium uppercase tracking-wider text-inkmut hover:bg-acc hover:text-ink">Video file</button>
+          <button type="button" role="tab" aria-selected="true"
+                  class="rounded-[5px] bg-signal py-1.5 font-mono text-[12px] font-medium uppercase tracking-wider text-onsignal">External publisher</button>
+        </div>
+        <p class="mt-1.5 text-[13px] text-inkmut">A third party pushes video to this server — nothing is uploaded or encoded here.</p>
+      </div>
+
+      <!-- Name + path -->
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label class="lbl" for="fb-name">Stream name</label>
+          <input id="fb-name" class="field" type="text" value="ext-drone-feed" placeholder="e.g. ext-drone-feed">
+        </div>
+        <div>
+          <label class="lbl" for="fb-path">Path</label>
+          <input id="fb-path" class="field font-mono text-[13px]" type="text" value="drone-feed" placeholder="auto from name">
+          <p class="mt-1.5 truncate font-mono text-[11px] text-inkfaint">→ rtsp://10.0.4.12:8554/<span class="text-signal">drone-feed</span></p>
+        </div>
+      </div>
+
+      <!-- PUBLISH URL info panel (guidelines §5.11) -->
+      <div class="rounded-lg border border-signal/30 bg-signal/5 p-4">
+        <p class="lbl !text-signal/80">Publish URL</p>
+        <div class="flex items-center gap-2">
+          <code class="min-w-0 flex-1 truncate rounded-md bg-mut px-3 py-2 font-mono text-[13px] text-ink">rtsp://10.0.4.12:8554/drone-feed</code>
+          <button type="button" class="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-sec px-3.5 text-[13px] font-medium text-ink hover:bg-acc" aria-label="Copy publish URL">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" stroke="currentColor" stroke-width="1.5"/></svg>
+            Copy</button>
+        </div>
+        <p class="mt-2 text-[13px] text-inkmut">Point your encoder — ffmpeg, OBS, GStreamer — at this URL and start publishing.</p>
+        <p class="mt-2 flex items-start gap-2 text-[13px] text-inkmut">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" class="mt-[3px] shrink-0"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.8" r=".9" fill="currentColor"/></svg>
+          Codec, resolution, frame rate and bitrate are determined by the publisher — nothing is re-encoded on this server.
+        </p>
+        <p class="mt-2 font-mono text-[11px] text-inkfaint">e.g. <span class="select-all text-inkmut">ffmpeg -re -i in.mp4 -c copy -f rtsp rtsp://10.0.4.12:8554/drone-feed</span></p>
+      </div>
+
+      <!-- Publish auth — optional -->
+      <div>
+        <span class="lbl">Publish authentication <span class="normal-case tracking-normal text-inkfaint">— optional</span></span>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label class="sr-only" for="fb-user">Publish username</label>
+            <input id="fb-user" class="field font-mono text-[13px]" type="text" placeholder="username">
+          </div>
+          <div>
+            <label class="sr-only" for="fb-pass">Publish password</label>
+            <input id="fb-pass" class="field font-mono text-[13px]" type="password" placeholder="password">
+          </div>
+        </div>
+        <p class="mt-1.5 text-[13px] text-inkmut">Leave empty to allow any publisher on this path.</p>
+      </div>
+
+    </form>
+
+    <!-- Modal footer -->
+    <div class="flex items-center justify-end gap-3 border-t border-line p-6 pt-5">
+      <button class="inline-flex h-9 items-center rounded-md bg-sec px-4 font-medium text-ink hover:bg-acc">Cancel</button>
+      <button class="inline-flex h-9 items-center gap-2 rounded-md bg-signal px-4 font-medium text-onsignal hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Create stream
+      </button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

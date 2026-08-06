@@ -1,0 +1,27 @@
+{
+  "name": "camera-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RTSP Camera Simulator — simulate IP camera RTSP streams from uploaded videos or external publishers",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup-mediamtx.mjs",
+    "dev": "concurrently -k -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web && npm run build -w server",
+    "start": "npm run start -w server",
+    "test": "npm run test -w server --if-present",
+    "test:watch": "npm run test:watch -w server",
+    "lint": "npm run lint -w server && npm run lint -w web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.4",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,62 @@
+# mediamtx config for the Docker Compose deployment (MEDIAMTX_MANAGED=0).
+# Mounted read-only at /mediamtx.yml inside the `mediamtx` service — see
+# docker-compose.yml. Differs from the native config written at runtime by
+# `server/src/mediamtx/config-generator.ts` in two ways, both required by
+# running mediamtx in its own container rather than as a supervised child
+# process of the app:
+#   1. apiAddress binds all interfaces (`:9997`), not 127.0.0.1 — the `app`
+#      container reaches it over the internal Docker network as
+#      `http://mediamtx:9997`; the port is NOT published to the host, so it
+#      stays unreachable from outside the compose network (equivalent
+#      security posture to the native loopback-only bind).
+#   2. webrtcAdditionalHosts advertises `localhost` as an ICE candidate host
+#      instead of the container's internal bridge IP — without this, Docker
+#      Desktop (Windows/macOS, no --network=host) advertises an
+#      unreachable-from-the-host address and WebRTC preview fails to
+#      connect even though signalling succeeds.
+logLevel: info
+
+api: yes
+apiAddress: :9997
+
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcAllowOrigins: ['*']
+webrtcIPsFromInterfaces: false
+webrtcAdditionalHosts: [localhost]
+
+# Bootstrap auth: mediamtx's OWN built-in default restricts api/metrics
+# access to 127.0.0.1/::1, which the `app` container never satisfies (it
+# calls the Control API from a different container over the compose
+# network) — that default would 401 the app's very first request, before it
+# ever gets a chance to call `patchGlobal` and fix it. This unrestricted
+# bootstrap matches exactly what `syncPublishAuth()` (server/src/streams/
+# publish-auth-sync.ts, MEDIAMTX_MANAGED=0 branch) writes on its first
+# successful sync, so there's no drift between this file and app-managed
+# state once the app boots.
+authInternalUsers:
+  - user: any
+    pass: ''
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+  - user: any
+    pass: ''
+    ips: []
+    permissions:
+      - action: api
+      - action: metrics
+      - action: pprof
+
+hls: no
+rtmp: no
+srt: no
+
+paths: {}

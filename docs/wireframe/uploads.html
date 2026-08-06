@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CamSim — Video Library</title>
+<!-- WIREFRAME: uploads.html — video library table: metadata (codec/resolution/duration/size),
+     usage indicator (delete disabled when in use), upload dropzone, in-progress upload row. -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    canvas:'#090C12', surface:'#0F141A', raised:'#0D1117',
+    ink:'#E4EAF2', inkmut:'#8A96A8', inkfaint:'#5C6878',
+    line:'#212936', lineinput:'#272F3E',
+    signal:'#22D3EE', onsignal:'#0A0F14',
+    sec:'#1C2330', mut:'#181E29', acc:'#202836',
+    run:'#33D28F', stopg:'#828D9D', err:'#EE4A4A', warn:'#F6B41F',
+  },
+  fontFamily: {
+    display:['"Space Grotesk"','sans-serif'],
+    sans:['"IBM Plex Sans"','system-ui','sans-serif'],
+    mono:['"JetBrains Mono"','ui-monospace','monospace'],
+  },
+}}}
+</script>
+<style>
+  @keyframes pulse-cyan {0%{box-shadow:0 0 0 0 rgba(34,211,238,.5)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .dot-live{animation:pulse-cyan 2s ease-out infinite}
+  @media (prefers-reduced-motion: reduce){.dot-live{animation:none}}
+  body{-webkit-font-smoothing:antialiased}
+  ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#212936;border-radius:5px}
+</style>
+</head>
+<body class="bg-canvas font-sans text-[14px] leading-[22px] text-ink">
+
+<!-- ============ HEADER (shared) ============ -->
+<header class="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
+  <div class="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-6">
+    <a href="dashboard.html" class="flex items-center gap-2.5">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" role="img" aria-label="CamSim logo">
+        <rect x="1.5" y="6.5" width="21" height="19" rx="5" stroke="#22D3EE" stroke-width="2"/>
+        <circle cx="12" cy="16" r="4.5" stroke="#22D3EE" stroke-width="2"/>
+        <circle cx="12" cy="16" r="1.5" fill="#22D3EE"/>
+        <path d="M26 10.5a8.5 8.5 0 0 1 0 11" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"/>
+        <path d="M23.5 13.5a5 5 0 0 1 0 5" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="flex flex-col leading-none">
+        <span class="font-display text-[17px] font-bold tracking-tight">CamSim</span>
+        <span class="font-mono text-[9px] uppercase tracking-[0.18em] text-inkfaint">rtsp simulator</span>
+      </span>
+    </a>
+    <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
+      <a href="dashboard.html" class="rounded-md px-3 py-1.5 text-inkmut transition-colors hover:bg-acc hover:text-ink">Streams</a>
+      <a href="uploads.html" class="rounded-md bg-acc px-3 py-1.5 font-medium text-ink" aria-current="page">Library</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-4">
+      <span class="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-signal sm:flex">
+        <span class="dot-live h-2 w-2 rounded-full bg-signal"></span>Live</span>
+      <a href="stream-create.html" class="inline-flex h-9 items-center gap-2 rounded-md bg-signal px-4 font-medium text-onsignal transition hover:brightness-110">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        New Stream</a>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-[1280px] px-6 py-8">
+
+  <!-- Page title + upload CTA -->
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-display text-[28px] font-bold leading-[34px] tracking-tight">Video Library</h1>
+      <p class="mt-1 text-[13px] text-inkmut">5 files · <span class="font-mono text-[12px]">6.4 GB</span> of <span class="font-mono text-[12px]">50 GB</span> used</p>
+    </div>
+    <button class="inline-flex h-9 items-center gap-2 rounded-md bg-sec px-4 font-medium text-ink hover:bg-acc">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Upload video
+    </button>
+  </div>
+
+  <!-- Dropzone (also a drop target for the whole page in real build) -->
+  <div class="mb-6 flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed border-lineinput bg-surface/50 px-4 py-5 text-center transition hover:border-signal/50 hover:bg-signal/5"
+       role="button" tabindex="0" aria-label="Upload video files">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" class="text-inkmut">
+      <path d="M12 15V4m0 0L8 8m4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <p class="text-[13px]"><span class="font-medium text-signal">Choose files</span> <span class="text-inkmut">or drag &amp; drop here</span>
+      <span class="ml-2 font-mono text-[11px] text-inkfaint">mp4 · mkv · mov · avi — up to 4 GB</span></p>
+  </div>
+
+  <!-- ============ FILES TABLE (guidelines §5.7) ============ -->
+  <section aria-label="Uploaded files" class="overflow-x-auto rounded-lg border border-line bg-surface">
+    <table class="w-full min-w-[840px] border-collapse text-left">
+      <thead>
+        <tr class="border-b border-line">
+          <th class="px-4 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">File</th>
+          <th class="px-4 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Codec</th>
+          <th class="px-4 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Resolution</th>
+          <th class="px-4 py-3 text-right font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Duration</th>
+          <th class="px-4 py-3 text-right font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Size</th>
+          <th class="px-4 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Used by</th>
+          <th class="px-4 py-3 text-right font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+
+        <!-- Row: in use by 2 streams → delete disabled -->
+        <tr class="transition-colors hover:bg-acc/50">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-mut text-inkmut">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg></span>
+              <div class="min-w-0">
+                <p class="truncate font-medium">lobby-day-1080p.mp4</p>
+                <p class="font-mono text-[11px] text-inkfaint">uploaded 2026-08-01</p>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3"><span class="rounded border border-line bg-sec px-1.5 py-0.5 font-mono text-[11px] text-inkmut">H.264</span></td>
+          <td class="px-4 py-3 font-mono text-[13px]">1920×1080</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">04:12</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">812 MB</td>
+          <td class="px-4 py-3"><span class="rounded-full border border-signal/30 bg-signal/10 px-2.5 py-0.5 font-mono text-[11px] text-signal">2 streams</span></td>
+          <td class="px-4 py-3 text-right">
+            <button class="cursor-not-allowed rounded-md p-2 text-inkfaint" aria-label="Delete lobby-day-1080p.mp4 (disabled — in use by 2 streams)" disabled title="In use by 2 streams">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5.5 4V2.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V4m1.5 0-.7 9.1a1.5 1.5 0 0 1-1.5 1.4H6.2a1.5 1.5 0 0 1-1.5-1.4L4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          </td>
+        </tr>
+
+        <!-- Row: in use by 1 stream -->
+        <tr class="transition-colors hover:bg-acc/50">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-mut text-inkmut">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg></span>
+              <div class="min-w-0">
+                <p class="truncate font-medium">parking-4k-25fps.mkv</p>
+                <p class="font-mono text-[11px] text-inkfaint">uploaded 2026-07-28</p>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3"><span class="rounded border border-line bg-sec px-1.5 py-0.5 font-mono text-[11px] text-inkmut">H.265</span></td>
+          <td class="px-4 py-3 font-mono text-[13px]">3840×2160</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">10:30</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">3.1 GB</td>
+          <td class="px-4 py-3"><span class="rounded-full border border-signal/30 bg-signal/10 px-2.5 py-0.5 font-mono text-[11px] text-signal">1 stream</span></td>
+          <td class="px-4 py-3 text-right">
+            <button class="cursor-not-allowed rounded-md p-2 text-inkfaint" aria-label="Delete parking-4k-25fps.mkv (disabled — in use by 1 stream)" disabled title="In use by 1 stream">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5.5 4V2.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V4m1.5 0-.7 9.1a1.5 1.5 0 0 1-1.5 1.4H6.2a1.5 1.5 0 0 1-1.5-1.4L4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          </td>
+        </tr>
+
+        <!-- Row: in use -->
+        <tr class="transition-colors hover:bg-acc/50">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-mut text-inkmut">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg></span>
+              <div class="min-w-0">
+                <p class="truncate font-medium">warehouse-720p.mp4</p>
+                <p class="font-mono text-[11px] text-inkfaint">uploaded 2026-07-21</p>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3"><span class="rounded border border-line bg-sec px-1.5 py-0.5 font-mono text-[11px] text-inkmut">H.264</span></td>
+          <td class="px-4 py-3 font-mono text-[13px]">1280×720</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">02:45</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">240 MB</td>
+          <td class="px-4 py-3"><span class="rounded-full border border-signal/30 bg-signal/10 px-2.5 py-0.5 font-mono text-[11px] text-signal">2 streams</span></td>
+          <td class="px-4 py-3 text-right">
+            <button class="cursor-not-allowed rounded-md p-2 text-inkfaint" aria-label="Delete warehouse-720p.mp4 (disabled — in use by 2 streams)" disabled title="In use by 2 streams">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5.5 4V2.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V4m1.5 0-.7 9.1a1.5 1.5 0 0 1-1.5 1.4H6.2a1.5 1.5 0 0 1-1.5-1.4L4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          </td>
+        </tr>
+
+        <!-- Row: unused → delete enabled -->
+        <tr class="transition-colors hover:bg-acc/50">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-mut text-inkmut">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg></span>
+              <div class="min-w-0">
+                <p class="truncate font-medium">crosswalk-night-ir.mp4</p>
+                <p class="font-mono text-[11px] text-inkfaint">uploaded 2026-07-14</p>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3"><span class="rounded border border-line bg-sec px-1.5 py-0.5 font-mono text-[11px] text-inkmut">H.264</span></td>
+          <td class="px-4 py-3 font-mono text-[13px]">1920×1080</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">06:03</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">1.4 GB</td>
+          <td class="px-4 py-3"><span class="rounded-full border border-line bg-sec px-2.5 py-0.5 font-mono text-[11px] text-inkfaint">unused</span></td>
+          <td class="px-4 py-3 text-right">
+            <button class="rounded-md p-2 text-inkmut transition hover:bg-err/10 hover:text-err" aria-label="Delete crosswalk-night-ir.mp4">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5.5 4V2.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V4m1.5 0-.7 9.1a1.5 1.5 0 0 1-1.5 1.4H6.2a1.5 1.5 0 0 1-1.5-1.4L4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          </td>
+        </tr>
+
+        <!-- Row: upload in progress -->
+        <tr class="bg-mut/40">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-mut text-signal">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium">drone-perimeter-4k.mkv</p>
+                <div class="mt-1.5 flex items-center gap-2">
+                  <div class="h-1 w-40 overflow-hidden rounded-full bg-line"><div class="h-full w-[62%] rounded-full bg-signal"></div></div>
+                  <span class="font-mono text-[11px] text-signal">62%</span>
+                  <span class="font-mono text-[11px] text-inkfaint">· 41 MB/s</span>
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3 font-mono text-[13px] text-inkfaint">—</td>
+          <td class="px-4 py-3 font-mono text-[13px] text-inkfaint">—</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px] text-inkfaint">—</td>
+          <td class="px-4 py-3 text-right font-mono text-[13px]">2.2 GB</td>
+          <td class="px-4 py-3"><span class="rounded-full border border-line bg-sec px-2.5 py-0.5 font-mono text-[11px] text-inkfaint">uploading</span></td>
+          <td class="px-4 py-3 text-right">
+            <button class="rounded-md p-2 text-inkmut transition hover:bg-acc hover:text-ink" aria-label="Cancel upload of drone-perimeter-4k.mkv">
+              <svg width="13" height="13" viewBox="0 0 12 12" fill="none"><path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          </td>
+        </tr>
+
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Storage footnote -->
+  <p class="mt-3 flex items-center gap-2 text-[13px] text-inkmut">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.8" r=".9" fill="currentColor"/></svg>
+    Files in use by a stream cannot be deleted. Stop and delete the streams first.
+  </p>
+
+</main>
+
+</body>
+</html>

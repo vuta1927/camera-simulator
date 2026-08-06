@@ -1,0 +1,9 @@
+{
+  "name": "@camera-simulator/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Types shared between server and web — consumed as TypeScript source, no build step",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

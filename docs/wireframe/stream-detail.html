@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CamSim — cam-lobby-01</title>
+<!-- WIREFRAME: stream-detail.html — single stream: WebRTC preview placeholder, RTSP URL copy,
+     config summary, live stats, logs/events panel (guidelines §5.9). -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    canvas:'#090C12', surface:'#0F141A', raised:'#0D1117',
+    ink:'#E4EAF2', inkmut:'#8A96A8', inkfaint:'#5C6878',
+    line:'#212936', lineinput:'#272F3E',
+    signal:'#22D3EE', onsignal:'#0A0F14',
+    sec:'#1C2330', mut:'#181E29', acc:'#202836',
+    run:'#33D28F', stopg:'#828D9D', err:'#EE4A4A', warn:'#F6B41F',
+  },
+  fontFamily: {
+    display:['"Space Grotesk"','sans-serif'],
+    sans:['"IBM Plex Sans"','system-ui','sans-serif'],
+    mono:['"JetBrains Mono"','ui-monospace','monospace'],
+  },
+}}}
+</script>
+<style>
+  @keyframes pulse-run {0%{box-shadow:0 0 0 0 rgba(51,210,143,.5)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  @keyframes pulse-cyan {0%{box-shadow:0 0 0 0 rgba(34,211,238,.5)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .dot-run{animation:pulse-run 2s ease-out infinite}
+  .dot-live{animation:pulse-cyan 2s ease-out infinite}
+  @media (prefers-reduced-motion: reduce){.dot-run,.dot-live{animation:none}}
+  body{-webkit-font-smoothing:antialiased}
+  ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#212936;border-radius:5px}
+</style>
+</head>
+<body class="bg-canvas font-sans text-[14px] leading-[22px] text-ink">
+
+<!-- ============ HEADER (shared) ============ -->
+<header class="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
+  <div class="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-6">
+    <a href="dashboard.html" class="flex items-center gap-2.5">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" role="img" aria-label="CamSim logo">
+        <rect x="1.5" y="6.5" width="21" height="19" rx="5" stroke="#22D3EE" stroke-width="2"/>
+        <circle cx="12" cy="16" r="4.5" stroke="#22D3EE" stroke-width="2"/>
+        <circle cx="12" cy="16" r="1.5" fill="#22D3EE"/>
+        <path d="M26 10.5a8.5 8.5 0 0 1 0 11" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"/>
+        <path d="M23.5 13.5a5 5 0 0 1 0 5" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="flex flex-col leading-none">
+        <span class="font-display text-[17px] font-bold tracking-tight">CamSim</span>
+        <span class="font-mono text-[9px] uppercase tracking-[0.18em] text-inkfaint">rtsp simulator</span>
+      </span>
+    </a>
+    <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
+      <a href="dashboard.html" class="rounded-md bg-acc px-3 py-1.5 font-medium text-ink" aria-current="page">Streams</a>
+      <a href="uploads.html" class="rounded-md px-3 py-1.5 text-inkmut transition-colors hover:bg-acc hover:text-ink">Library</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-4">
+      <span class="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-signal sm:flex">
+        <span class="dot-live h-2 w-2 rounded-full bg-signal"></span>Live</span>
+      <a href="stream-create.html" class="inline-flex h-9 items-center gap-2 rounded-md bg-signal px-4 font-medium text-onsignal transition hover:brightness-110">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        New Stream</a>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-[1280px] px-6 py-8">
+
+  <!-- Breadcrumb -->
+  <nav class="mb-4 flex items-center gap-2 text-[13px] text-inkmut" aria-label="Breadcrumb">
+    <a href="dashboard.html" class="hover:text-ink">Streams</a>
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="m3 1.5 4 3.5-4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <span class="font-mono text-[12px] text-ink">cam-lobby-01</span>
+  </nav>
+
+  <!-- Title row -->
+  <div class="mb-6 flex flex-wrap items-center gap-4">
+    <h1 class="font-display text-[28px] font-bold leading-[34px] tracking-tight">cam-lobby-01</h1>
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-run/30 bg-run/10 px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide text-run">
+      <span class="dot-run h-2 w-2 rounded-full bg-run"></span>Running</span>
+    <div class="ml-auto flex items-center gap-2">
+      <button class="inline-flex h-9 items-center gap-2 rounded-md bg-sec px-4 font-medium text-ink hover:bg-acc">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5V5H10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        Restart</button>
+      <button class="inline-flex h-9 items-center gap-2 rounded-md border border-err/40 px-4 font-medium text-err hover:bg-err/10">
+        <svg width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="1.5" fill="currentColor"/></svg>
+        Stop</button>
+      <button class="rounded-md p-2 text-inkmut hover:bg-acc hover:text-ink" aria-label="More actions">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg></button>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+
+    <!-- ============ LEFT: preview + URL + logs ============ -->
+    <div class="min-w-0 space-y-6">
+
+      <!-- WebRTC preview placeholder -->
+      <section aria-label="Live preview" class="overflow-hidden rounded-lg border border-line bg-surface">
+        <div class="relative aspect-video bg-gradient-to-br from-[#101820] to-[#0A0E14]" aria-label="WebRTC preview of cam-lobby-01, running">
+          <!-- viewfinder corner brackets -->
+          <span class="absolute left-3 top-3 h-4 w-4 border-l-2 border-t-2 border-signal/50"></span>
+          <span class="absolute right-3 top-3 h-4 w-4 border-r-2 border-t-2 border-signal/50"></span>
+          <span class="absolute bottom-3 left-3 h-4 w-4 border-b-2 border-l-2 border-signal/50"></span>
+          <span class="absolute bottom-3 right-3 h-4 w-4 border-b-2 border-r-2 border-signal/50"></span>
+          <!-- LIVE + timestamp overlays -->
+          <span class="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-signal">
+            <span class="dot-live h-1.5 w-1.5 rounded-full bg-signal"></span>Live · WebRTC</span>
+          <span class="absolute left-5 top-5 rounded bg-black/50 px-2 py-1 font-mono text-[11px] text-inkmut">2026-08-06 13:32:41</span>
+          <!-- center play affordance (paused preview state) -->
+          <div class="absolute inset-0 flex items-center justify-center">
+            <button class="flex h-16 w-16 items-center justify-center rounded-full border border-signal/40 bg-black/40 text-signal transition hover:bg-signal hover:text-onsignal" aria-label="Play preview">
+              <svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5v21L19 12 2 1.5Z" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <span class="absolute bottom-5 left-5 font-mono text-[11px] text-inkmut">1920×1080 · 30 fps · 4.0 Mbps</span>
+        </div>
+        <!-- Player bar -->
+        <div class="flex items-center gap-3 border-t border-line px-4 py-2.5 text-inkmut">
+          <button class="rounded p-1.5 hover:bg-acc hover:text-ink" aria-label="Play/pause preview">
+            <svg width="12" height="14" viewBox="0 0 12 14"><path d="M0 0v14l12-7L0 0Z" fill="currentColor"/></svg></button>
+          <button class="rounded p-1.5 hover:bg-acc hover:text-ink" aria-label="Mute">
+            <svg width="16" height="14" viewBox="0 0 18 14" fill="none"><path d="M1 5v4h3l4 4V1L4 5H1Z" fill="currentColor"/><path d="M11 4.5a4 4 0 0 1 0 5M13.5 2.5a7 7 0 0 1 0 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          <span class="font-mono text-[11px]">latency <span class="text-ink">184 ms</span></span>
+          <button class="ml-auto rounded p-1.5 hover:bg-acc hover:text-ink" aria-label="Fullscreen">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 1.5H1.5V6M10 1.5h4.5V6M6 14.5H1.5V10M10 14.5h4.5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+        </div>
+      </section>
+
+      <!-- RTSP URL copy field -->
+      <section aria-label="Stream URL" class="rounded-lg border border-line bg-surface p-4">
+        <p class="mb-2 font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">RTSP URL</p>
+        <div class="flex items-center gap-2">
+          <code class="min-w-0 flex-1 truncate rounded-md bg-mut px-3 py-2 font-mono text-[13px] text-ink">rtsp://10.0.4.12:8554/lobby-01</code>
+          <button class="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-sec px-3.5 text-[13px] font-medium text-ink hover:bg-acc" aria-label="Copy RTSP URL">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" stroke="currentColor" stroke-width="1.5"/></svg>
+            Copy</button>
+        </div>
+        <p class="mt-2 font-mono text-[11px] text-inkfaint">test: <span class="select-all text-inkmut">ffplay rtsp://10.0.4.12:8554/lobby-01</span></p>
+      </section>
+
+      <!-- Logs / events panel -->
+      <section aria-label="Events log" class="overflow-hidden rounded-lg border border-line bg-raised">
+        <div class="flex items-center justify-between border-b border-line px-4 py-2.5">
+          <h2 class="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Events</h2>
+          <div class="flex items-center gap-2">
+            <button class="rounded-md px-2 py-1 font-mono text-[11px] text-inkmut hover:bg-acc hover:text-ink">Clear</button>
+            <button class="rounded-md bg-sec px-2 py-1 font-mono text-[11px] text-signal">↓ latest</button>
+          </div>
+        </div>
+        <div class="max-h-[260px] overflow-y-auto p-2 font-mono text-[12px] leading-[18px]">
+          <p class="px-2 py-1"><span class="text-inkfaint">13:32:41.204</span>  <span class="text-run">OK   </span>  <span class="text-inkmut">reader connected — 10.0.4.88:52114 (TCP)</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:31:57.882</span>  <span class="text-inkmut">INFO </span>  <span class="text-inkmut">keyframe interval locked at 60 frames (2.0 s GOP)</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:31:56.410</span>  <span class="text-run">OK   </span>  <span class="text-inkmut">stream published — H.264 1920×1080 @ 30 fps, 4000 kbps</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:31:55.997</span>  <span class="text-inkmut">INFO </span>  <span class="text-inkmut">ffmpeg pid 4128 spawned — transcode pipeline ready</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:31:55.910</span>  <span class="text-warn">WARN </span>  <span class="text-inkmut">source audio is MP3 — transcoding to AAC-LC 128 kbps</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:31:55.782</span>  <span class="text-inkmut">INFO </span>  <span class="text-inkmut">source opened — lobby-day-1080p.mp4 (04:12, loop on)</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:29:12.006</span>  <span class="text-err">ERROR</span>  <span class="text-inkmut">reader dropped — 10.0.4.90:51002 RTP timeout after 10 s</span></p>
+          <p class="px-2 py-1"><span class="text-inkfaint">13:24:03.551</span>  <span class="text-inkmut">INFO </span>  <span class="text-inkmut">stream start requested by ui@10.0.4.2</span></p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ RIGHT: stats + config summary ============ -->
+    <aside class="space-y-6">
+
+      <!-- Live stats -->
+      <section aria-label="Live stats" class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
+        <div class="bg-surface p-4">
+          <p class="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Readers</p>
+          <p class="mt-1 font-display text-[24px] font-bold leading-8">4</p>
+        </div>
+        <div class="bg-surface p-4">
+          <p class="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Uptime</p>
+          <p class="mt-1 font-display text-[24px] font-bold leading-8">1<span class="text-[15px] text-inkmut">h</span> 08<span class="text-[15px] text-inkmut">m</span></p>
+        </div>
+        <div class="bg-surface p-4">
+          <p class="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">Bitrate out</p>
+          <p class="mt-1 font-mono text-[16px] font-medium leading-8 text-signal">16.2 Mbps</p>
+        </div>
+        <div class="bg-surface p-4">
+          <p class="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-inkmut">CPU</p>
+          <p class="mt-1 font-mono text-[16px] font-medium leading-8">7.4 %</p>
+        </div>
+      </section>
+
+      <!-- Config summary -->
+      <section aria-label="Configuration" class="rounded-lg border border-line bg-surface">
+        <div class="flex items-center justify-between border-b border-line px-4 py-3">
+          <h2 class="font-display text-[15px] font-semibold">Configuration</h2>
+          <button class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-inkmut hover:bg-acc hover:text-ink">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m9.7 2.6 3.7 3.7L5.6 14H1.9v-3.7l7.8-7.7ZM8.3 4l3.7 3.7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            Edit</button>
+        </div>
+        <dl class="divide-y divide-line font-mono text-[13px]">
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Mode</dt><dd class="rounded border border-line bg-sec px-1.5 text-[11px] leading-[20px] text-inkmut">TRANSCODE</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Source</dt><dd class="max-w-[190px] truncate text-signal">lobby-day-1080p.mp4</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Video codec</dt><dd>H.264</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Resolution</dt><dd>1920×1080</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Frame rate</dt><dd>30 fps</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Bitrate</dt><dd>4000 kbps</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">GOP size</dt><dd>60 frames</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Audio</dt><dd>AAC-LC 128 kbps</dd></div>
+          <div class="flex justify-between px-4 py-2.5"><dt class="font-sans text-inkmut">Loop</dt><dd class="text-run">on</dd></div>
+        </dl>
+      </section>
+
+      <!-- Danger zone -->
+      <section aria-label="Danger zone" class="rounded-lg border border-err/30 bg-surface p-4">
+        <h2 class="font-display text-[15px] font-semibold text-err">Delete stream</h2>
+        <p class="mt-1 text-[13px] text-inkmut">Removes the stream and its RTSP path. The source video stays in the library.</p>
+        <button class="mt-3 inline-flex h-8 items-center rounded-md bg-err px-3 text-[13px] font-medium text-white hover:brightness-110">Delete…</button>
+      </section>
+    </aside>
+  </div>
+</main>
+
+</body>
+</html>

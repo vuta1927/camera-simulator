@@ -1,0 +1,109 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 219 33% 5%; /* #090C12 blue-black app canvas */
+  --foreground: 214 30% 92%; /* #E4EAF2 primary text */
+
+  --card: 216 27% 8%; /* #0F141A panel/card surface */
+  --card-foreground: 214 30% 92%;
+
+  --popover: 216 27% 7%; /* #0D1117 dropdowns, menus */
+  --popover-foreground: 214 30% 92%;
+
+  --primary: 187 86% 53%; /* #22D3EE signal cyan — actions, links, focus */
+  --primary-foreground: 219 33% 6%; /* dark text on cyan */
+
+  --secondary: 217 21% 14%; /* #1C2330 secondary buttons, chips */
+  --secondary-foreground: 214 25% 85%;
+
+  --muted: 217 20% 12%; /* #181E29 subtle fills, table stripes */
+  --muted-foreground: 216 13% 62%; /* #8A96A8 secondary text */
+
+  --accent: 217 21% 16%; /* #202836 hover fills */
+  --accent-foreground: 214 30% 92%;
+
+  --destructive: 0 72% 60%; /* #EE4A4A stop/delete/error */
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 217 20% 16%; /* #212936 1px hairlines */
+  --input: 217 20% 19%; /* #272F3E input borders */
+  --ring: 187 86% 53%; /* focus ring = signal cyan */
+
+  --radius: 0.5rem;
+
+  /* Extended status tokens (registered as colors.status.* in tailwind.config) */
+  --status-running: 156 64% 51%; /* #33D28F emerald */
+  --status-stopped: 216 11% 56%; /* #828D9D neutral gray */
+  --status-error: 0 72% 60%; /* #EE4A4A red (= destructive) */
+  --status-starting: 41 92% 57%; /* #F6B41F amber */
+  --status-waiting: 187 86% 53%; /* cyan — external path awaiting publisher */
+
+  /* Chart / telemetry accents */
+  --chart-1: 187 86% 53%; /* cyan */
+  --chart-2: 156 64% 51%; /* emerald */
+  --chart-3: 41 92% 57%; /* amber */
+  --chart-4: 259 80% 70%; /* violet — secondary series */
+  --chart-5: 0 72% 60%; /* red */
+}
+
+.light {
+  --background: 216 33% 97%; /* #F4F6FA */
+  --foreground: 219 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 219 30% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 219 30% 12%;
+  --primary: 190 90% 32%; /* #089CB0 darkened cyan for 4.5:1 on white */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 216 25% 92%;
+  --secondary-foreground: 219 30% 18%;
+  --muted: 216 25% 94%;
+  --muted-foreground: 216 12% 42%;
+  --accent: 216 30% 90%;
+  --accent-foreground: 219 30% 12%;
+  --destructive: 0 68% 46%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 216 20% 86%;
+  --input: 216 20% 80%;
+  --ring: 190 90% 32%;
+  --status-running: 156 72% 32%;
+  --status-stopped: 216 11% 45%;
+  --status-error: 0 68% 46%;
+  --status-starting: 35 92% 38%;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+/* Interactive card hover (§3): border shifts to --input + faint cyan top hairline. No lift/scale. */
+.card-hover {
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.card-hover:hover {
+  border-color: hsl(var(--input));
+  box-shadow: inset 0 1px 0 hsl(var(--primary) / 0.25);
+}
+
+/* Looping status animations are always gated behind prefers-reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-ring,
+  .animate-pulse-ring-cyan,
+  .animate-blink,
+  .animate-blink-slow,
+  .animate-pulse {
+    animation: none !important;
+  }
+}

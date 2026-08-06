@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+server/dist/
+web/dist/
+
+# Env
+.env
+.env.local
+*.local
+
+# Binaries (fetched by npm run setup)
+bin/*
+!bin/.gitkeep
+
+# Runtime data
+data/*
+!data/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*
+
+# Coverage
+coverage/
+
+# Generated test fixtures
+server/tests/fixtures/generated/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
