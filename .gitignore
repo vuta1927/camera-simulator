@@ -37,3 +37,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Local Claude session artifacts (machine-specific, high churn)
+.claude/hooks/.logs/
+.claude/session-state/
+.claude/chrome-devtools/
