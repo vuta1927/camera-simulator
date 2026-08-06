@@ -1,0 +1,32 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.20.0
+    restart: unless-stopped
+    volumes:
+      - ./docker/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - '8554:8554' # RTSP
+      - '8889:8889' # WebRTC/WHEP signalling
+      - '8189:8189/udp' # WebRTC ICE/media
+    # No Docker-native healthcheck: the official image is FROM scratch (no
+    # shell/curl/wget to run one). The `app` service's own boot-time retry
+    # loop against the Control API (server/src/mediamtx/external-mediamtx-supervisor.ts)
+    # is the real readiness gate.
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    environment:
+      NODE_ENV: production
+      MEDIAMTX_MANAGED: '0'
+      MEDIAMTX_API_URL: http://mediamtx:9997
+      PUBLIC_HOST: localhost
+      RTSP_PORT: '8554'
+      MEDIAMTX_API_PORT: '9997'
+      WEBRTC_PORT: '8889'
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./data:/app/data

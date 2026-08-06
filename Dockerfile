@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1
+#
+# Multi-stage build for the RTSP Camera Simulator app (web SPA + Fastify
+# server). MediaMTX itself runs as a separate service in docker-compose.yml
+# (bluenviron/mediamtx:1.20.0) — this image never spawns/supervises it
+# (MEDIAMTX_MANAGED=0 at runtime).
+#
+# glibc (not alpine): better-sqlite3's prebuilt native binding and
+# ffmpeg-static/ffprobe-static's downloaded binaries both target glibc.
+# `node:24-slim` is Debian-based glibc — do not switch to an alpine base.
+
+FROM node:24-slim AS deps
+WORKDIR /app
+# `better-sqlite3` falls back to compiling from source if no prebuilt
+# binding matches this exact node/platform combo — keep a toolchain around
+# for that fallback so `npm ci` never fails silently on an image rebuild.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+COPY shared/package.json shared/package.json
+COPY server/package.json server/package.json
+COPY web/package.json web/package.json
+RUN npm ci
+
+FROM deps AS build
+WORKDIR /app
+COPY . .
+RUN npm run build
+
+FROM node:24-slim AS prod-deps
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+COPY shared/package.json shared/package.json
+COPY server/package.json server/package.json
+COPY web/package.json web/package.json
+RUN npm ci --omit=dev
+
+FROM node:24-slim AS runtime
+RUN groupadd --system appuser && useradd --system --gid appuser --home-dir /app appuser \
+  && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/package.json ./package.json
+COPY --from=build /app/server/dist ./server/dist
+COPY --from=build /app/server/drizzle ./server/drizzle
+COPY --from=build /app/server/package.json ./server/package.json
+COPY --from=build /app/web/dist ./web/dist
+
+# Build-time sanity check (phase-06 risk mitigation: verify the bundled
+# ffmpeg binary actually runs in this image before shipping it).
+RUN node -e "const p=require('ffmpeg-static'); require('node:child_process').execFileSync(p,['-version'],{stdio:'inherit'})"
+
+RUN mkdir -p /app/data && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 3000
+CMD ["node", "server/dist/index.js"]
