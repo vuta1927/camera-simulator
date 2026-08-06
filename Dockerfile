@@ -35,7 +35,10 @@ COPY package.json package-lock.json ./
 COPY shared/package.json shared/package.json
 COPY server/package.json server/package.json
 COPY web/package.json web/package.json
-RUN npm ci --omit=dev
+# `mkdir -p`: npm may or may not nest workspace deps under server/node_modules
+# depending on lockfile resolution — guarantee the dir exists so the runtime
+# stage's COPY never fails on either layout.
+RUN npm ci --omit=dev && mkdir -p server/node_modules
 
 FROM node:24-slim AS runtime
 RUN groupadd --system appuser && useradd --system --gid appuser --home-dir /app appuser \
@@ -45,6 +48,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY --from=prod-deps /app/node_modules ./node_modules
+# Workspace-nested deps: npm places better-sqlite3 under server/node_modules
+# (root would otherwise conflict with drizzle-orm's peer range) — the server
+# bundle resolves it by walking up from server/dist, so this copy is required.
+COPY --from=prod-deps /app/server/node_modules ./server/node_modules
 COPY --from=prod-deps /app/package.json ./package.json
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/drizzle ./server/drizzle
