@@ -80,7 +80,7 @@ export const StreamCard = memo(function StreamCard({ stream, liveThumb }: Stream
       >
         <StreamPreviewFrame status={stream.status} detailLine={previewDetailLine(stream)} errorLine={stream.lastError}>
           {liveThumb && whepUrl ? (
-            <WhepPlayer whepUrl={whepUrl} fallbackUrl={fallbackUrl} active={stream.status === 'RUNNING'} streamMode={stream.mode} />
+            <WhepPlayer whepUrl={whepUrl} fallbackUrl={fallbackUrl} active={stream.status === 'RUNNING'} streamMode={stream.mode} videoCodec={stream.videoCodec} whepPreviewTranscode={stream.whepPreviewTranscode} />
           ) : null}
         </StreamPreviewFrame>
       </Link>

@@ -6,6 +6,17 @@
     <title>CamSim — RTSP Camera Simulator</title>
   </head>
   <body>
+    <!-- Pre-paint theme resolution (no FOUC). Mirrors src/lib/theme-storage.ts — keep key + rules in sync. -->
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('camsim.theme');
+          if (pref !== 'light' && pref !== 'dark') pref = 'system';
+          var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+          document.documentElement.classList.toggle('light', light);
+        } catch (e) { /* storage unavailable — stay dark */ }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

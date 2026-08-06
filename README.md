@@ -105,6 +105,16 @@ Native mode only — run `npm run setup`, or set `MEDIAMTX_PATH` to an existing 
 **Port already in use**
 Change `PORT`/`RTSP_PORT`/`MEDIAMTX_API_PORT`/`WEBRTC_PORT` in `.env` (native) or `docker-compose.yml` (Docker) — all four must stay consistent between the app and the values baked into the generated/mounted MediaMTX config.
 
+**Browser support for the WHEP preview**
+
+| Browser | Status |
+|---|---|
+| Chrome / Edge (desktop) | Verified (manual E2E) |
+| Firefox | Code-hardened (ICE gathering waited, codec failures classified, feature detection) — **not verified on a real browser** |
+| Safari | Untested |
+
+Untested behaviours on non-Chromium browsers: ICE connectivity without TURN across subnets, H.264 profile negotiation strictness, WHEP `Location`-header handling, autoplay policy differences (a click-to-play overlay appears if autoplay is rejected). RTSP playback via VLC/ffplay is browser-independent and always available.
+
 **WHEP preview stuck on "connecting…" or CORS errors**
 Try `WHEP_PROXY=1` (same-origin `/whep/*` reverse proxy — signalling only, media still flows directly over WebRTC). In Docker on Windows/macOS, confirm `8189/udp` isn't blocked by a host firewall (see `docs/deployment-guide.md`).
 

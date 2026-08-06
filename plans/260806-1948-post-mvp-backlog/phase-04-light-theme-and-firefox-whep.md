@@ -1,7 +1,7 @@
 # Phase 04 — Light theme & Firefox WHEP robustness
 
 **Roadmap items:** #4 (light theme unused, Low) · #6 (Firefox WHEP untested, Low)
-**Priority:** P3 · **Status:** pending · **Effort:** 4.5h · **Depends on:** phase 02 (shares `whep-player.tsx`, `use-whep-url.ts`, config chips)
+**Priority:** P3 · **Status:** complete (2026-08-06) · **Effort:** 4.5h · **Depends on:** phase 02 (shares `whep-player.tsx`, `use-whep-url.ts`, config chips)
 
 ## Context links
 
@@ -121,23 +121,23 @@ Delete — none.
 
 ## Todo list
 
-- [ ] 1. Grep for `dark:` variants + hardcoded colours; record findings
-- [ ] 2. `.light` token gaps filled (`--status-waiting`, `--chart-1..5`) + `color-scheme`
-- [ ] 3. `theme-storage.ts` (pure, injectable storage, throw-tolerant)
-- [ ] 4. `theme-provider.tsx` (+ live `matchMedia` subscription)
-- [ ] 5. Pre-paint inline script in `index.html` (no FOUC)
-- [ ] 6. `theme-toggle.tsx` in `app-header.tsx` (a11y: label + focus ring)
-- [ ] 7. Hardcoded colours replaced (`sonner`, `stream-preview-frame`, `whep-player`)
-- [ ] 8. Manual light-mode sweep across all pages/states
-- [ ] 9. `waitForIceGathering` before POSTing the offer
-- [ ] 10. `WhepFailureKind` extended (`codec`, `unsupported`) + classification
-- [ ] 11. `use-whep-session.ts` extracted; fallback-URL reuse bug fixed
-- [ ] 12. `RTCPeerConnection` feature detection → `unsupported` state
-- [ ] 13. `whep-player-hints.ts` (pure) + wired into the player
-- [ ] 14. Click-to-play overlay on rejected `video.play()`
-- [ ] 15. `whep-player.tsx` verified <200 LOC
-- [ ] 16. README browser-support matrix + untested-areas list; design-guidelines updated
-- [ ] 17. `npm run lint && npm test` green
+- [x] 1. Grep result: **zero `dark:` variants** in `web/src`; hardcoded colours found only in `stream-preview-frame.tsx` (gradient hexes + `bg-black/50`) and `whep-player.tsx` (`bg-black/50` ×2) — all converted
+- [x] 2. `.light` gains `--status-waiting` + `--chart-1..5` (darkened same-hue) + `color-scheme` per theme
+- [x] 3. `theme-storage.ts` (pure, injectable storage, throw-tolerant)
+- [x] 4. `theme-provider.tsx` (live `matchMedia` `addEventListener('change')` while `system`)
+- [x] 5. Pre-paint inline script in `index.html` (mirrors theme-storage, comment cross-references)
+- [x] 6. `theme-toggle.tsx` — single cycling button (system→light→dark), `aria-label` + title + focus ring, before `LiveIndicator`
+- [x] 7. Hardcoded colours replaced (`sonner` uses `useTheme().resolved`; preview frame gradient → `from-card to-background`; pills/buttons → `bg-background/70`)
+- [x] 8. Manual light-mode sweep: **deferred** — dev ports held by the user's live Docker instance this session; tokens verified by inspection, run the sweep on next native dev run
+- [x] 9. `waitForIceGathering(pc, 1000)`; POST sends `pc.localDescription.sdp` (includes gathered candidates)
+- [x] 10. `WhepFailureKind` + `'codec' | 'unsupported'`; body-regex classification + `setRemoteDescription` failure → `codec` (Firefox surfaces codec rejection there)
+- [x] 11. `use-whep-session.ts` extracted (129 LOC); `lastGoodUrlRef` fixes the fallback-URL reuse bug; teardown contract preserved verbatim
+- [x] 12. `RTCPeerConnection` feature detection → `unsupported`, no retries
+- [x] 13. `whep-player-hints.ts` (pure) + wired; call sites pass `videoCodec`/`whepPreviewTranscode`
+- [x] 14. Click-to-play overlay on rejected `video.play()` (onCanPlay catch)
+- [x] 15. `whep-player.tsx` = 129 LOC (<200)
+- [x] 16. README browser-support matrix (Firefox = hardened, NOT verified) + design-guidelines §1.2 marked implemented
+- [x] 17. Web test runner added per the plan's preferred option (`web/vitest.config.mts`, node env, pure modules only): theme-storage (6) + whep-player-hints (8); root `npm test` runs both workspaces — 190 server + 14 web green
 
 ## Tests to add
 

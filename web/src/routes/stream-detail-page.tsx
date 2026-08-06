@@ -97,7 +97,7 @@ export function StreamDetailPage(): ReactElement {
           <section aria-label="Live preview" className="overflow-hidden rounded-lg border border-border bg-card">
             <StreamPreviewFrame status={stream.status} detailLine={detailLine} errorLine={stream.lastError}>
               {whepUrl ? (
-                <WhepPlayer whepUrl={whepUrl} fallbackUrl={fallbackUrl} active={stream.status === 'RUNNING'} withControls streamMode={stream.mode} />
+                <WhepPlayer whepUrl={whepUrl} fallbackUrl={fallbackUrl} active={stream.status === 'RUNNING'} withControls streamMode={stream.mode} videoCodec={stream.videoCodec} whepPreviewTranscode={stream.whepPreviewTranscode} />
               ) : null}
             </StreamPreviewFrame>
           </section>

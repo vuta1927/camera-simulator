@@ -38,7 +38,7 @@ export function StreamPreviewFrame({ status, detailLine, errorLine, children, cl
       className={cn(
         'relative flex aspect-video items-center justify-center overflow-hidden',
         status === 'ERROR' ? 'bg-status-error/5' : 'bg-muted',
-        status === 'RUNNING' && 'bg-gradient-to-br from-[#101820] to-[#0A0E14]',
+        status === 'RUNNING' && 'bg-gradient-to-br from-card to-background',
         className,
       )}
       aria-label={`Stream preview — ${status.toLowerCase()}`}
@@ -47,7 +47,7 @@ export function StreamPreviewFrame({ status, detailLine, errorLine, children, cl
         <>
           <ViewfinderBrackets />
           {children}
-          <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary">
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-background/70 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary">
             <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse-ring-cyan" aria-hidden />
             Live
           </span>

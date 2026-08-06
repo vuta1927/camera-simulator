@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { BrandLogo } from '@/components/layout/brand-logo';
 import { LiveIndicator } from '@/components/layout/live-indicator';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { StreamFormDialog } from '@/features/streams/stream-form-dialog';
 
 const NAV_ITEMS = [
@@ -52,6 +53,7 @@ export function AppHeader(): ReactElement {
         </nav>
 
         <div className="ml-auto flex items-center gap-4">
+          <ThemeToggle />
           <LiveIndicator />
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden />

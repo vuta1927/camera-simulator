@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
+import { ThemeProvider } from '@/components/theme/theme-provider';
 import { AppShell } from '@/components/layout/app-shell';
 import { SseProvider } from '@/hooks/use-sse-stream-state';
 import { DashboardPage } from '@/routes/dashboard-page';
@@ -18,6 +19,7 @@ const queryClient = new QueryClient({
 
 export function App(): ReactElement {
   return (
+    <ThemeProvider>
     <QueryClientProvider client={queryClient}>
       <SseProvider>
         <TooltipProvider delayDuration={200}>
@@ -34,5 +36,6 @@ export function App(): ReactElement {
         </TooltipProvider>
       </SseProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }

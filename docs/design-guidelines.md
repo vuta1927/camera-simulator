@@ -60,9 +60,9 @@ Dev/testing tool for simulating IP camera RTSP streams. Users: developers & QA e
 }
 ```
 
-### 1.2 Light theme (optional, `.light`)
+### 1.2 Light theme (implemented, `.light`)
 
-Secondary priority — camera tooling convention is dark. Provided for daylight/office use.
+**Implemented (post-MVP #4):** `:root` stays dark by design; light mode toggles the `.light` class on `<html>`. A 3-state header control (`system → light → dark`) persists to `localStorage` (`camsim.theme`, see `web/src/lib/theme-storage.ts`); `system` follows `prefers-color-scheme` live; a pre-paint inline script in `index.html` prevents first-paint flash. The `.light` block additionally defines `--status-waiting` and `--chart-1..5` (darkened same-hue variants) plus `color-scheme: light` so native controls follow. Camera tooling convention remains dark-first — dark is the default on dark-OS machines.
 
 ```css
 .light {

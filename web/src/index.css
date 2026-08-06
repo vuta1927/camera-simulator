@@ -48,6 +48,8 @@
   --chart-3: 41 92% 57%; /* amber */
   --chart-4: 259 80% 70%; /* violet — secondary series */
   --chart-5: 0 72% 60%; /* red */
+
+  color-scheme: dark; /* native scrollbars/form controls follow the theme */
 }
 
 .light {
@@ -74,6 +76,16 @@
   --status-stopped: 216 11% 45%;
   --status-error: 0 68% 46%;
   --status-starting: 35 92% 38%;
+  --status-waiting: 190 90% 32%; /* darkened cyan, matches light --primary */
+
+  /* Chart accents darkened for legibility on light surfaces (same hues as dark) */
+  --chart-1: 190 90% 32%;
+  --chart-2: 156 72% 32%;
+  --chart-3: 35 92% 38%;
+  --chart-4: 259 60% 48%;
+  --chart-5: 0 68% 46%;
+
+  color-scheme: light;
 }
 
 * {
