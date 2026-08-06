@@ -78,7 +78,7 @@ async function tick(): Promise<void> {
         mediamtxDown: down,
       });
 
-      const context = { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop };
+      const context = { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop, runOnDemand: row.runOnDemand };
       const runtime = getRuntime(row.id);
       const status = deriveStatus(runtime, context, now);
       nextStatuses.set(row.id, status);

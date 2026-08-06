@@ -1,0 +1,1 @@
+ALTER TABLE `streams` ADD `run_on_demand` integer DEFAULT false NOT NULL;

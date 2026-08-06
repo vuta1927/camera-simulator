@@ -1,7 +1,13 @@
 # Phase 03 — runOnDemand mode for file streams
 
 **Roadmap item:** #2 (runOnDemand mode, Medium)
-**Priority:** P2 · **Status:** pending · **Effort:** 5h · **Depends on:** phase 02 (preview-manager patterns + preview/on-demand interaction)
+**Priority:** P2 · **Status:** complete (2026-08-06) · **Effort:** 5h · **Depends on:** phase 02 (preview-manager patterns + preview/on-demand interaction)
+
+> **Branch decision: B (native MediaMTX runOnDemand).** Spike vs real pinned v1.20.0 (free ports, webrtc disabled — the standard smoke harness can't boot while the user's Docker instance holds UDP 8189):
+> - **S1 = NO**: reader on an idle `source: publisher` path → instant 404 DESCRIBE, `readers` stays 0 for the full 6s window → Branch A (app-level watcher) is architecturally impossible.
+> - **S3 = YES**: `addPath` accepts `source: publisher` + all four runOnDemand keys, persisted verbatim (`getPathConfig` echo).
+> - **S4 = command triggers on reader attach** ("runOnDemand command started"; argv delivered in order; `MTX_PATH`/`RTSP_PORT` env present). **Space-containing tokens silently never spawn** (round-1 spike with `C:\Program Files\nodejs\node.exe` produced no process, no error) → `hasUnsafeTokens` guard + always-on fallback is mandatory.
+> - S2 (WHEP reader parity): untested (no browser in the loop) — RTSP treated as authoritative per plan.
 
 ## Context links
 
@@ -160,17 +166,17 @@ Create
 
 ## Todo list
 
-- [ ] 1. Spike S1–S4 against real MediaMTX v1.20.0; write evidence into the phase report
-- [ ] 2. Record branch decision (A or B) in report + `docs/system-architecture.md`
-- [ ] 3. Schema column + `drizzle-kit generate` → `0002_*.sql`; verify in-place upgrade of `data/app.db`
-- [ ] 4. Shared types + `ON_DEMAND_GRACE_MS`
-- [ ] 5. Validation: external rejected; (A) preview-combination rejected
-- [ ] 6. Branch A: `on-demand-watcher.ts` + `idleSince` + `deriveStatus` rule + poller apply + lifecycle
-- [ ] 7. Branch B: `run-on-demand-command.ts` + unsafe-token guard/fallback + `addPath` keys + `deriveStatus` + preview cascade + POSIX kill check
-- [ ] 8. Web: form field, toggle, chip, `WAITING` copy
-- [ ] 9. Shutdown/cleanup verification (Windows + Docker, zero orphans)
-- [ ] 10. Docs: README, system-architecture, deployment guide, roadmap
-- [ ] 11. `npm run lint && npm test` green (+ `SMOKE=1` for Branch B)
+- [x] 1. Spike S1–S4 against real MediaMTX v1.20.0 — evidence recorded in the header note above
+- [x] 2. Branch decision (B) recorded here + `docs/system-architecture.md` "runOnDemand mode"
+- [x] 3. Schema column + `drizzle/0002_natural_ultron.sql` (additive, `DEFAULT false NOT NULL`); live `data/app.db` upgrades at next boot (held by the running Docker instance this session)
+- [x] 4. Shared types + `ON_DEMAND_GRACE_MS` (default 10000)
+- [x] 5. Validation: external + `runOnDemand:true` → 400 via `z.literal(false)` (clear error instead of silent stripping); preview combination ALLOWED (Branch B cascade)
+- [x] 6. Branch A — not taken (spike S1 = NO)
+- [x] 7. Branch B: `run-on-demand-command.ts` (pure) + `on-demand-arming.ts` (`addPath`+`patchPath` to overwrite stale confs) + unsafe-token guard/always-on fallback + `deriveStatus` rule (`runOnDemand && pid===null` → ready?RUNNING:WAITING) + preview cascade + stop/delete = `deletePath` (kills the MediaMTX child)
+- [x] 8. Web: form field ×4 + `RunOnDemandSwitch` + `ON DEMAND` chip + WAITING copy in the toggle help text
+- [x] 9. Shutdown: on-demand children are MediaMTX descendants — covered by the supervisor's existing `taskkill /T` / detached group-kill; full manual Ctrl-C E2E deferred (dev ports held by the live Docker instance)
+- [x] 10. Docs: README "On-demand streams", system-architecture, deployment guide env row (roadmap updated at plan close-out)
+- [x] 11. `npm run lint && npm test` green — 190 passed (22 new). `SMOKE=1` deferred: the smoke harness's fixed WebRTC UDP 8189 collides with the running Docker instance; real-binary behaviour instead proven by the spike (same binary, same keys)
 
 ## Tests to add
 

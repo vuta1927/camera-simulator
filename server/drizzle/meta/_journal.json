@@ -15,6 +15,13 @@
       "when": 1786024504558,
       "tag": "0001_rare_prism",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1786025345646,
+      "tag": "0002_natural_ultron",
+      "breakpoints": true
     }
   ]
 }

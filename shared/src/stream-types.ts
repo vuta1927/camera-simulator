@@ -66,6 +66,8 @@ export interface StreamDto {
   audioMode: AudioMode;
   audioBitrateKbps: number | null;
   loop: boolean;
+  /** File streams only: ffmpeg starts when the first viewer connects and stops after a grace period (status shows WAITING while armed). */
+  runOnDemand: boolean;
   /** Opt-in: a second WebRTC-friendly `{path}-preview` publish exists for the browser preview (primary RTSP untouched). */
   whepPreviewTranscode: boolean;
   /** The preview path when `whepPreviewTranscode` is on, else `null`. WHEP players should use `whepPreviewPath ?? path`. */
@@ -98,6 +100,7 @@ export interface CreateStreamInput {
   audioMode?: AudioMode;
   audioBitrateKbps?: number;
   loop?: boolean;
+  runOnDemand?: boolean;
   whepPreviewTranscode?: boolean;
   publishUser?: string;
   publishPass?: string;

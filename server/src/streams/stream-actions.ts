@@ -7,8 +7,9 @@ import { eventBus } from '../events/event-bus';
 import { AppError } from '../utils/http-errors';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
-import { addPath } from '../mediamtx/control-api-client';
+import { addPath, deletePath } from '../mediamtx/control-api-client';
 import * as ffmpegManager from './ffmpeg-process-manager';
+import { armOnDemandPath } from './on-demand-arming';
 import * as previewManager from './whep-preview-manager';
 import { registerExternalPath, unregisterExternalPath } from './external-path-manager';
 import { syncPublishAuth } from './publish-auth-sync';
@@ -37,7 +38,7 @@ async function countActiveTranscodes(): Promise<number> {
 
 function buildActionResult(row: Stream): StreamActionResult {
   const now = Date.now();
-  const context = { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop };
+  const context = { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop, runOnDemand: row.runOnDemand };
   return {
     stream: toStreamDto(row),
     runtime: registry.toRuntimeDto(row.id, registry.getRuntime(row.id), context, now),
@@ -76,6 +77,28 @@ async function startFileStream(row: Stream): Promise<void> {
 
   const video = await fetchVideoRow(row.videoId);
   if (row.mode === 'copy') assertCopyCompatible(video);
+
+  // On-demand (phase 03, Branch B): MediaMTX spawns ffmpeg when the first
+  // viewer connects — no app-side process while armed. Falls back to the
+  // normal always-on spawn when the command would contain spaces (MediaMTX
+  // tokenises on spaces with no quoting; spike-verified silent failure).
+  if (row.runOnDemand) {
+    let armed: boolean;
+    try {
+      armed = await armOnDemandPath(row, video);
+    } catch (err) {
+      appendEvent(row.id, 'error', `Failed to arm on-demand path "${row.path}": ${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+    if (armed) {
+      await setDesiredState(row.id, 'running');
+      registry.patchRuntime(row.id, { retries: 0, lastError: null, lastExitCode: null });
+      previewManager.start({ ...row, desiredState: 'running' });
+      appendEvent(row.id, 'info', 'Armed (on demand) — ffmpeg starts when the first viewer connects');
+      if (decision.warning !== null) appendEvent(row.id, 'warn', decision.warning);
+      return;
+    }
+  }
 
   await ensureFileStreamPathRegistered(row);
 
@@ -116,6 +139,11 @@ export async function stopStream(id: string): Promise<StreamActionResult> {
   await previewManager.stop(id);
   if (row.sourceType === 'file') {
     await ffmpegManager.stop(id);
+    // On-demand: the path config (and any MediaMTX-spawned ffmpeg) lives in
+    // MediaMTX — deleting the path both disarms it and kills the child.
+    if (row.runOnDemand) {
+      await deletePath(row.path).catch((err) => log.warn(`failed to delete on-demand path "${row.path}": ${String(err)}`));
+    }
     appendEvent(id, 'info', 'Stop requested');
   } else {
     await unregisterExternalPath(row);
@@ -154,6 +182,11 @@ async function reconcileRunningStreams(reason: string): Promise<void> {
           continue;
         }
         const video = await fetchVideoRow(row.videoId);
+        if (row.runOnDemand && (await armOnDemandPath(row, video).catch(() => false))) {
+          previewManager.start(row);
+          appendEvent(row.id, 'info', `Reconciled (${reason}): on-demand path re-armed`);
+          continue;
+        }
         await ensureFileStreamPathRegistered(row);
         if (!ffmpegManager.isRunning(row.id)) ffmpegManager.start(row, video.storedPath);
         previewManager.start(row);

@@ -102,3 +102,27 @@ describe('deriveStatus', () => {
     });
   });
 });
+
+describe('deriveStatus — runOnDemand file streams (phase 03, Branch B)', () => {
+  it('armed with no viewer (no pid, not ready) -> WAITING', () => {
+    expect(deriveStatus(runtime(), fileCtx({ runOnDemand: true }), NOW)).toBe('WAITING');
+  });
+
+  it('viewer connected, MediaMTX-spawned ffmpeg publishing (ready) -> RUNNING', () => {
+    expect(deriveStatus(runtime({ ready: true }), fileCtx({ runOnDemand: true }), NOW)).toBe('RUNNING');
+  });
+
+  it('desiredState=stopped -> STOPPED regardless of arming', () => {
+    expect(deriveStatus(runtime(), fileCtx({ runOnDemand: true, desiredState: 'stopped' }), NOW)).toBe('STOPPED');
+  });
+
+  it('unsafe-token fallback (app-side pid set) uses normal file rules, not WAITING', () => {
+    const rt = runtime({ pid: 1234, startedAt: NOW - 1000 });
+    expect(deriveStatus(rt, fileCtx({ runOnDemand: true }), NOW)).toBe('STARTING');
+    expect(deriveStatus(runtime({ pid: 1234, ready: true }), fileCtx({ runOnDemand: true }), NOW)).toBe('RUNNING');
+  });
+
+  it('always-on file streams are unaffected (regression)', () => {
+    expect(deriveStatus(runtime(), fileCtx(), NOW)).toBe('STARTING');
+  });
+});

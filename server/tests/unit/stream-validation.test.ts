@@ -175,3 +175,26 @@ describe('createStreamSchema — whepPreviewTranscode (phase 02)', () => {
     expect(parseExternalPatchInput({ whepPreviewTranscode: false })).toEqual({ whepPreviewTranscode: false });
   });
 });
+
+describe('createStreamSchema — runOnDemand (phase 03)', () => {
+  const fileBase = { sourceType: 'file' as const, name: 'Cam', path: 'cam-od', videoId: 'vid1' };
+
+  it('file + runOnDemand accepted; defaults to false', () => {
+    expect(createStreamSchema.parse({ ...fileBase, runOnDemand: true }).runOnDemand).toBe(true);
+    expect(createStreamSchema.parse(fileBase).runOnDemand).toBe(false);
+  });
+
+  it('external + runOnDemand:true rejected with the field path', () => {
+    const result = createStreamSchema.safeParse({ sourceType: 'external', name: 'Relay', path: 'relay-od', runOnDemand: true });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.some((i) => i.path[0] === 'runOnDemand')).toBe(true);
+  });
+
+  it('external + runOnDemand:false accepted (explicit no-op)', () => {
+    expect(createStreamSchema.parse({ sourceType: 'external', name: 'Relay', path: 'relay-od2', runOnDemand: false }).runOnDemand).toBe(false);
+  });
+
+  it('file patch accepts the flag', () => {
+    expect(parseFilePatchInput({ runOnDemand: true })).toEqual({ runOnDemand: true });
+  });
+});

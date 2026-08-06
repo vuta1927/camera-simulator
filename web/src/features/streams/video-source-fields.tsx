@@ -16,6 +16,42 @@ function videoOptionLabel(video: VideoDto): string {
   return `${video.originalName} · ${formatCodec(video.videoCodec) ?? video.videoCodec} · ${formatDuration(video.durationSec)} · ${formatBytes(video.sizeBytes)}`;
 }
 
+/** On-demand switch — MediaMTX spawns ffmpeg only while a viewer is connected. */
+function RunOnDemandSwitch({ form }: { form: StreamForm }): ReactElement {
+  const enabled = form.watch('runOnDemand');
+  return (
+    <FormField
+      label="Start on demand"
+      help='ffmpeg starts only while a viewer is connected — saves CPU for mostly-idle streams. While armed with no viewer, the stream shows WAITING.'
+    >
+      <label className="flex cursor-pointer items-center gap-3 text-[13px] text-muted-foreground">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={enabled}
+          onChange={(e) => form.setValue('runOnDemand', e.target.checked, { shouldDirty: true })}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden
+          className={cn(
+            'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-[120ms] peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-popover',
+            enabled ? 'bg-primary' : 'bg-secondary',
+          )}
+        >
+          <span
+            className={cn(
+              'absolute h-4 w-4 rounded-full transition-[left] duration-[120ms]',
+              enabled ? 'left-[18px] bg-primary-foreground' : 'left-0.5 bg-muted-foreground',
+            )}
+          />
+        </span>
+        Spawn ffmpeg only when the first viewer connects
+      </label>
+    </FormField>
+  );
+}
+
 /** Loop switch with copy-mode boundary-glitch help text. */
 function LoopSwitch({ form }: { form: StreamForm }): ReactElement {
   const loop = form.watch('loop');
@@ -105,6 +141,8 @@ export function VideoSourceFields({ form }: { form: StreamForm }): ReactElement 
       <AudioModeRadio value={form.watch('audioMode')} onChange={(v) => form.setValue('audioMode', v, { shouldDirty: true })} />
 
       <LoopSwitch form={form} />
+
+      <RunOnDemandSwitch form={form} />
 
       {mode === 'copy' ? <WhepPreviewTranscodeSwitch form={form} /> : null}
     </>

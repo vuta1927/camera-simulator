@@ -59,6 +59,8 @@ const envSchema = z.object({
   MAX_CONCURRENT_TRANSCODES: z.coerce.number().int().positive().default(4),
   /** What happens when a transcode start would exceed the limit: `warn` (default) proceeds + logs a warn stream event; `reject` returns 409. */
   TRANSCODE_LIMIT_POLICY: z.enum(['warn', 'reject']).default('warn'),
+  /** How long MediaMTX keeps an on-demand ffmpeg alive after the last viewer disconnects. */
+  ON_DEMAND_GRACE_MS: z.coerce.number().int().positive().default(10000),
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
 });
 

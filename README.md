@@ -85,6 +85,10 @@ ffmpeg -re -i in.mp4 -c copy -rtsp_transport tcp -f rtsp rtsp://<host>:8554/<pat
 
 Codec, resolution, frame rate and bitrate are whatever the publisher sends — nothing is re-encoded server-side. If you configured publish credentials for that stream, embed them in the URL: `rtsp://user:pass@<host>:8554/<path>`. RTSP transport is TCP-only by design (see `docs/tech-stack.md`).
 
+## On-demand streams
+
+File streams can enable **Start on demand**: after Start the stream shows `WAITING` (armed) and MediaMTX spawns ffmpeg only when the first viewer connects, stopping it `ON_DEMAND_GRACE_MS` (default 10s) after the last viewer leaves — big CPU savings when most of many streams sit idle. Caveats: the on-demand ffmpeg is owned by MediaMTX, so per-process stderr events/backoff logs don't appear in the stream event log, and installs where the video or ffmpeg path contains spaces automatically fall back to always-on (an error event explains why).
+
 ## Requirements
 
 - Node.js >= 20 (native) or Docker + Compose v2 (Docker)

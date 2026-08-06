@@ -41,6 +41,8 @@ const baseStreamFormFields = {
   preset: z.enum(PRESET_VALUES),
   audioMode: z.enum(['copy', 'aac', 'none']),
   loop: z.boolean(),
+  // File streams only: MediaMTX spawns ffmpeg when the first viewer connects.
+  runOnDemand: z.boolean(),
   // Shared by both branches — allowed for file+copy and external streams only.
   whepPreviewTranscode: z.boolean(),
   // — external publisher branch —
@@ -123,6 +125,7 @@ export const STREAM_FORM_DEFAULTS: StreamFormValues = {
   preset: 'veryfast',
   audioMode: 'copy',
   loop: true,
+  runOnDemand: false,
   whepPreviewTranscode: false,
   publishUser: '',
   publishPass: '',
@@ -149,6 +152,7 @@ export function streamToFormValues(stream: StreamDto): StreamFormValues {
     preset: (stream.preset as StreamFormValues['preset'] | null) ?? 'veryfast',
     audioMode: stream.audioMode,
     loop: stream.loop,
+    runOnDemand: stream.runOnDemand,
     whepPreviewTranscode: stream.whepPreviewTranscode,
     publishUser: stream.publishUser ?? '',
     publishPass: '', // never echoed by the API — blank means "keep unset / unchanged"
@@ -176,6 +180,7 @@ export function toCreateStreamInput(values: StreamFormOutput): CreateStreamInput
     mode: values.mode,
     audioMode: values.audioMode,
     loop: values.loop,
+    runOnDemand: values.runOnDemand,
     // A transcoded file stream is already WebRTC-friendly — the server rejects
     // the combination, so a stale toggle from copy mode is dropped here.
     whepPreviewTranscode: values.mode === 'transcode' ? false : values.whepPreviewTranscode,

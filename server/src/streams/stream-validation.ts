@@ -39,6 +39,7 @@ const fileStreamSchema = z.object({
   audioMode: z.enum(['copy', 'aac', 'none']).default('copy'),
   audioBitrateKbps: z.number().int().positive().optional(),
   loop: z.boolean().default(true),
+  runOnDemand: z.boolean().default(false),
   whepPreviewTranscode: z.boolean().default(false),
 });
 
@@ -46,6 +47,9 @@ const externalStreamSchema = z.object({
   sourceType: z.literal('external'),
   name: nameSchema,
   path: pathSchema,
+  // Present only so a client sending it gets a clear 400 instead of silent stripping —
+  // an external stream is already lazy by nature (nothing to spawn).
+  runOnDemand: z.literal(false).optional().default(false),
   whepPreviewTranscode: z.boolean().default(false),
   publishUser: z.string().min(1).max(64).optional(),
   publishPass: z.string().min(1).max(200).optional(),
@@ -105,6 +109,7 @@ const filePatchSchema = z
     audioMode: z.enum(['copy', 'aac', 'none']).optional(),
     audioBitrateKbps: z.number().int().positive().optional(),
     loop: z.boolean().optional(),
+    runOnDemand: z.boolean().optional(),
     whepPreviewTranscode: z.boolean().optional(),
   })
   .strict();

@@ -26,6 +26,8 @@ export interface StatusDerivationContext {
   sourceType: SourceType;
   desiredState: DesiredState;
   loop: boolean;
+  /** File streams armed as MediaMTX runOnDemand paths — no app-side process; status follows `ready` like an external stream. */
+  runOnDemand?: boolean;
 }
 
 function createDefaultRuntimeState(streamId: string): RuntimeState {
@@ -88,6 +90,15 @@ export function deriveStatus(runtime: RuntimeState | undefined, stream: StatusDe
 
   if (stream.sourceType === 'external') {
     if (rt.registerFailed) return 'ERROR';
+    return rt.ready ? 'RUNNING' : 'WAITING';
+  }
+
+  // On-demand file stream: MediaMTX owns the ffmpeg process, so pid/retries
+  // are meaningless — WAITING means "armed, no viewer yet", exactly like an
+  // external stream awaiting its publisher. `pid === null` guards the
+  // unsafe-token fallback case, where the app DID spawn its own always-on
+  // ffmpeg despite the flag — that process uses the normal file-source rules.
+  if (stream.runOnDemand && rt.pid === null) {
     return rt.ready ? 'RUNNING' : 'WAITING';
   }
 

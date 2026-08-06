@@ -17,7 +17,7 @@ const log = logger.child('[stream-service]');
 
 /** Maps a DB row + current runtime state into the public API DTO. `status` is always derived, never stored. */
 export function toStreamDto(row: Stream): StreamDto {
-  const status = deriveStatus(getRuntime(row.id), { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop }, Date.now());
+  const status = deriveStatus(getRuntime(row.id), { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop, runOnDemand: row.runOnDemand }, Date.now());
   return {
     id: row.id,
     name: row.name,
@@ -35,6 +35,7 @@ export function toStreamDto(row: Stream): StreamDto {
     audioMode: row.audioMode,
     audioBitrateKbps: row.audioBitrateKbps,
     loop: row.loop,
+    runOnDemand: row.runOnDemand,
     whepPreviewTranscode: row.whepPreviewTranscode,
     whepPreviewPath: row.whepPreviewTranscode ? previewPathFor(row.path) : null,
     publishUser: row.publishUser,
@@ -88,6 +89,7 @@ function toInsertValues(parsed: ReturnType<typeof createStreamSchema.parse>): Ne
       audioMode: parsed.audioMode,
       audioBitrateKbps: parsed.audioBitrateKbps ?? null,
       loop: parsed.loop,
+      runOnDemand: parsed.runOnDemand,
       whepPreviewTranscode: parsed.whepPreviewTranscode,
       publishUser: null,
       publishPass: null,

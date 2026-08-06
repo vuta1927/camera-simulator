@@ -58,9 +58,24 @@ export function activeCount(): number {
  * Starts the preview publisher for a stream (no-op unless
  * `whepPreviewTranscode` is on, or if already running). A failing preview
  * never affects the primary stream's status — it only logs stream events.
+ *
+ * On-demand streams (phase 03) get the cascade variant instead: the preview
+ * path is registered as a MediaMTX runOnDemand path (no app-side process) —
+ * an eager preview ffmpeg would be a permanent reader pinning the on-demand
+ * primary open forever. The tracking entry is still created so `stop()`
+ * deletes the preview path on stop/delete.
  */
 export function start(stream: Stream): void {
   if (!stream.whepPreviewTranscode || isRunning(stream.id)) return;
+  if (stream.runOnDemand) {
+    managed.set(stream.id, {
+      streamId: stream.id, stream, proc: null, manualStop: false, retries: 0, startTimer: null, restartTimer: null, generation: 0,
+    });
+    void import('./on-demand-arming').then(({ armOnDemandPreviewPath }) =>
+      armOnDemandPreviewPath(stream).catch((err) => log.warn(`failed to arm on-demand preview for ${stream.id}: ${String(err)}`)),
+    );
+    return;
+  }
 
   const entry: ManagedPreview = managed.get(stream.id) ?? {
     streamId: stream.id,

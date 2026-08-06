@@ -54,7 +54,7 @@ export function useStreamForm(editStream: StreamDto | null): StreamForm & { mark
 /** Server field names our form shares — anything else falls back to a toast. */
 const FORM_FIELDS = new Set<keyof StreamFormValues>([
   'name', 'path', 'videoId', 'mode', 'videoCodec', 'fps', 'bitrateKbps',
-  'width', 'height', 'gop', 'preset', 'audioMode', 'loop', 'whepPreviewTranscode', 'publishUser', 'publishPass',
+  'width', 'height', 'gop', 'preset', 'audioMode', 'loop', 'runOnDemand', 'whepPreviewTranscode', 'publishUser', 'publishPass',
 ]);
 
 /**

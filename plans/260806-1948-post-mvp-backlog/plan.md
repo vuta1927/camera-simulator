@@ -19,7 +19,7 @@ Scope = the 6 **Known Limitations** in `docs/project-roadmap.md`. "Future Enhanc
 |---|-------|-------|--------|--------|
 | 01 | [MediaMTX pagination & transcode policy](phase-01-mediamtx-pagination-and-transcode-policy.md) | #5, #3 | 3.5h | complete |
 | 02 | [WHEP preview transcode](phase-02-whep-preview-transcode.md) | #1 | 5h | complete |
-| 03 | [runOnDemand mode](phase-03-run-on-demand-mode.md) | #2 | 5h | pending |
+| 03 | [runOnDemand mode](phase-03-run-on-demand-mode.md) | #2 | 5h | complete |
 | 04 | [Light theme & Firefox WHEP robustness](phase-04-light-theme-and-firefox-whep.md) | #4, #6 | 4.5h | pending |
 
 Sequential, single agent. Each phase is independently testable and shippable.

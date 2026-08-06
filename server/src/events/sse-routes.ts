@@ -42,7 +42,7 @@ export async function sseRoutes(app: FastifyInstance): Promise<void> {
         const rows = await db.select().from(streams);
         const now = Date.now();
         const snapshot: RuntimeDto[] = rows.map((row) =>
-          toRuntimeDto(row.id, getRuntime(row.id), { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop }, now),
+          toRuntimeDto(row.id, getRuntime(row.id), { sourceType: row.sourceType, desiredState: row.desiredState, loop: row.loop, runOnDemand: row.runOnDemand }, now),
         );
         send({ type: 'snapshot', streams: snapshot });
       } catch (err) {

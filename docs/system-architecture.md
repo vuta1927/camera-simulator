@@ -65,6 +65,17 @@ Properties:
 - **CPU**: each preview counts toward `MAX_CONCURRENT_TRANSCODES` alongside primary transcodes.
 - Stream paths ending in `-preview` are rejected at create/patch (collision guard).
 
+## runOnDemand mode (post-MVP #2 — Branch B: native MediaMTX runOnDemand)
+
+**Spike evidence (real pinned v1.20.0 binary, 2026-08-06):** an RTSP reader attaching to a `source: publisher` path with no publisher gets an **instant 404** (`readers` never rises) — so the app-level reader-watcher design (Branch A) is impossible; a reader on a `runOnDemand` path **waits** in DESCRIBE and triggers the configured command (`MTX_PATH`/`RTSP_PORT` env provided). MediaMTX tokenises the command **on spaces with no quoting** — a space-containing token silently never spawns.
+
+Opt-in per file stream (`runOnDemand`, external streams rejected — already lazy). Start = arm: `addPath` + `patchPath` with `{ source: publisher, runOnDemand: <ffmpeg cmd from buildFfmpegArgs>, runOnDemandRestart: true, runOnDemandStartTimeout: 15s, runOnDemandCloseAfter: ON_DEMAND_GRACE_MS }` (`on-demand-arming.ts`; command built by pure `run-on-demand-command.ts`). No app-side process while armed; status follows `ready` exactly like an external stream (`WAITING` = armed, no viewer).
+
+- **Space guard**: `hasUnsafeTokens` refuses any token containing whitespace (ffmpeg path or video under e.g. `C:\Users\Vu Tran\…`) → error stream event + automatic fallback to the normal always-on spawn. `deriveStatus` detects the fallback via `pid !== null` and uses normal file rules.
+- **Preview cascade**: with `whepPreviewTranscode` also on, `{path}-preview` is registered as its own runOnDemand path — browser → preview ffmpeg → reader on primary → primary ffmpeg; both close after their grace periods. An eager preview would pin the on-demand primary open forever.
+- **Lost capabilities (accepted)**: MediaMTX owns the on-demand ffmpeg — no app-side stderr tail/classification, no app-side backoff (delegated to `runOnDemandRestart`), and on-demand transcodes are not counted in `MAX_CONCURRENT_TRANSCODES` (they spawn later, outside the app's view). Stop/delete removes the path, which also kills the MediaMTX-spawned child.
+- **Process hygiene**: on Windows the mediamtx supervisor's `taskkill /T` kills descendants (incl. on-demand ffmpeg); on POSIX the supervisor's `detached` group-kill covers them.
+
 ## Docker topology
 
 ```
