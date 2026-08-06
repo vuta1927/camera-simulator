@@ -54,7 +54,9 @@ export async function armOnDemandPath(row: Stream, video: Video): Promise<boolea
     return false;
   }
 
-  await registerRunOnDemandConf(row.path, ffmpegPath, args);
+  // loop=false: a natural EOF (ffmpeg exit 0) must NOT be auto-restarted by
+  // MediaMTX, or a finite clip would replay forever (review Low finding).
+  await registerRunOnDemandConf(row.path, ffmpegPath, args, row.loop);
   return true;
 }
 
@@ -87,11 +89,11 @@ export async function armOnDemandPreviewPath(row: Stream): Promise<boolean> {
   return true;
 }
 
-async function registerRunOnDemandConf(pathName: string, ffmpegPath: string, args: string[]): Promise<void> {
+async function registerRunOnDemandConf(pathName: string, ffmpegPath: string, args: string[], restart = true): Promise<void> {
   const conf = {
     source: 'publisher',
     runOnDemand: buildRunOnDemandCommand({ ffmpegPath, args }),
-    runOnDemandRestart: true,
+    runOnDemandRestart: restart,
     runOnDemandStartTimeout: START_TIMEOUT,
     runOnDemandCloseAfter: closeAfter(),
   };

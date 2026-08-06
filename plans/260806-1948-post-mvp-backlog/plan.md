@@ -1,7 +1,7 @@
 ---
 title: "Post-MVP Backlog — Known Limitations"
 description: "Close the 6 known limitations from the roadmap: WHEP preview transcode, runOnDemand, transcode CPU policy, light theme, paths pagination, Firefox WHEP robustness."
-status: in-progress
+status: complete
 priority: P2
 effort: 18h
 branch: main
@@ -45,6 +45,19 @@ Sequential, single agent. Each phase is independently testable and shippable.
 ## Rollback
 
 Each phase is a separate commit range. Rollback = revert the commit; for 02/03 also delete the added column via a follow-up migration or leave it (unused, defaulted-off columns are inert). All new behaviour is off by default (`whepPreviewTranscode=false`, `runOnDemand=false`, `TRANSCODE_LIMIT_POLICY=warn` matching documented intent).
+
+## Code review (2026-08-06)
+
+`plans/reports/code-review-260806-2130-post-mvp-backlog.md` — DONE_WITH_CONCERNS, no Critical/High. All 5 Medium + 3 of 6 Low findings fixed in the follow-up commit:
+
+- **M1** (on-demand wake unreachable from UI): detail page now connects the player while WAITING on on-demand streams (deliberate intent-to-watch); card thumbs stay RUNNING-only so browsing never wakes idle streams. WHEP-triggered wake relies on spike-untested S2 (WHEP reader parity) — if WHEP does not trigger runOnDemand on a real deployment, an RTSP viewer still does; noted as residual.
+- **M2** (stale fallback URL on whepUrl change): `lastGoodUrlRef` invalidated when the target URL changes.
+- **M3** (preview double-spawn on superseded addPath failure): generation guard added to the failure path.
+- **M4** (WAITING masking a crash-looping fallback): on-demand WAITING rule now requires `retries===0 && lastExitCode===null`.
+- **M5** (eager preview transcodes bypassed the limit): copy+preview (non-on-demand) start is gated as a transcode.
+- Low: `runOnDemandRestart` now follows `loop` (finite clips don't replay forever); `WHEP_PREVIEW_START_DELAY_MS` NaN-guarded; stop-during-arming cleans up the just-registered preview path.
+- Low, accepted as-is: `auto.key` recoverable from git history (mediamtx-generated self-signed throwaway, regenerated per boot — no history rewrite); client capacity hint may undercount vs server (cosmetic); `whep-preview-manager.ts` slightly over 200 LOC (cohesive).
+- **Behaviour change to announce**: transcode limit default is now `warn` — deployments relying on the old hard 409 must set `TRANSCODE_LIMIT_POLICY=reject` (documented in deployment guide + roadmap).
 
 ## Success criteria (whole plan)
 

@@ -1,6 +1,6 @@
 # Project Roadmap — RTSP Camera Simulator
 
-**Status:** MVP Complete (all 6 phases) | **Date:** 2026-08-06 | **Tests:** 130 green | **Next Steps:** Post-MVP backlog
+**Status:** MVP + Post-MVP backlog complete | **Date:** 2026-08-06 | **Tests:** 204 green (190 server + 14 web) | **Next Steps:** Future Enhancements (opt-in)
 
 ---
 
@@ -155,38 +155,27 @@
 
 ---
 
-## Post-MVP Backlog (Ranked by Priority)
+## Post-MVP Backlog — CLOSED 2026-08-06
 
-### Known Limitations (from README & code review)
+All 6 Known Limitations resolved via `plans/260806-1948-post-mvp-backlog/` (4 phases, commits `b68ba17..9bdb1c8`):
 
-#### 1. **WHEP B-Frames Issue** (Medium Priority)
-**Problem**: Copy-mode streams with B-frames or certain profiles don't negotiate cleanly over WebRTC, even though RTSP playback works fine.  
-**Current workaround**: UI hints users to switch to transcode mode for that stream (RTSP unaffected).  
-**Root cause**: WebRTC/WHEP codec profile negotiation incompatibility (live ffmpeg output vs WebRTC SDP).  
-**Post-MVP fix**: per-stream WHEP transcode option (force codec conversion for preview only, keep RTSP as copy).
+#### 1. **WHEP B-Frames Issue** ✅ Closed
+Per-stream `whepPreviewTranscode` flag (file+copy and external streams): a second ffmpeg publishes a WebRTC-friendly `{path}-preview` (H.264 baseline, `-bf 0`, video-only) that the browser preview uses automatically; primary RTSP stays copy-mode. Counts toward the transcode limit; preview failures never affect primary status. See `docs/system-architecture.md` § WHEP preview transcode. *Remaining limitation:* preview is video-only (WebRTC needs Opus; no extra audio encode).
 
-#### 2. **Firefox WHEP Untested** (Low Priority)
-**Problem**: WHEP tested on Chrome/Edge; Firefox may not support WHEP or have client-side implementation gaps.  
-**Current scope**: MVP targets Chrome-based browsers (developer/lab environment).  
-**Post-MVP fix**: browser compatibility audit + Firefox-specific WHEP fallback if needed.
+#### 2. **Firefox WHEP** ✅ Closed as *hardened, not browser-verified*
+Code-level audit + hardening: bounded ICE-gathering wait before the offer POST, `codec`/`unsupported` failure classification, `RTCPeerConnection` feature detection, click-to-play on autoplay rejection, proxy-fallback URL reuse across retries, pure hint module. README documents the browser-support matrix and the specific untested behaviours — no real-Firefox verification was performed.
 
-#### 3. **Light Theme Unused** (Low Priority)
-**Problem**: design system defined (shadcn/ui tokens); UI implemented dark-only.  
-**Post-MVP enhancement**: theme toggle in header → light/dark CSS swap (design already supports both).
+#### 3. **Light Theme** ✅ Closed
+3-state header toggle (`system | light | dark`), `localStorage` persistence, live `prefers-color-scheme` tracking, pre-paint script (no FOUC). `.light` token block completed (`--status-waiting`, `--chart-1..5`, `color-scheme`). Users on a light OS now get light on first load (intentional default change).
 
-#### 4. **runOnDemand Mode** (Medium Priority)
-**Problem**: all file-source streams start immediately when user clicks "Start" (always-on model); no lazy load (start only when client connects).  
-**Post-MVP enhancement**: add `runOnDemand: boolean` to stream config; spawn ffmpeg only when first reader connects, kill after last reader leaves.  
-**Benefit**: CPU savings for 50+ streams (most idle).
+#### 4. **runOnDemand Mode** ✅ Closed (Branch B: native MediaMTX runOnDemand)
+Spike vs the pinned v1.20.0 binary proved an app-level reader watcher impossible (reader on an idle path 404s instantly). MediaMTX spawns/stops ffmpeg via the path's `runOnDemand` command; `WAITING` = armed. Space-containing paths auto-fall back to always-on (MediaMTX tokenises commands on spaces). *Accepted trade-offs:* on-demand ffmpeg has no app-side stderr events/backoff and is not counted in the transcode limit.
 
-#### 5. **Transcode CPU Exhaustion** (Medium Priority)
-**Problem**: soft limit of 4 concurrent transcodes (configurable); no hard rejection/queuing if limit exceeded.  
-**Current behavior**: UI warns "Max concurrent transcodes reached"; user can override (system degrades gracefully).  
-**Post-MVP policies**: queue-reject (return 409), queue-wait (queue start requests, FIFO), adaptive-limit (scale to CPU %).
+#### 5. **Transcode CPU Exhaustion** ✅ Closed (re-scoped)
+`TRANSCODE_LIMIT_POLICY=warn|reject` (default `warn` — matches the originally documented soft-limit intent; `reject` preserves the old hard 409). Live "N of M transcodes active" hint in the stream form. Queue-wait and adaptive-limit deliberately dropped to Future Enhancements (YAGNI).
 
-#### 6. **>100 Streams Pagination** (Low Priority)
-**Problem**: MediaMTX `/v3/paths/list` default 100-item page; streams >100 silently mis-report status.  
-**Post-MVP fix**: handle pagination in `control-api-client.ts`; fetch all pages or bump limit.
+#### 6. **>100 Streams Pagination** ✅ Closed
+`listPaths()` fetches all pages (1000/page, 20-page cap, dedupe-by-name defensive against 0- vs 1-based indexing).
 
 ---
 
@@ -211,6 +200,11 @@
 ---
 
 ### Future Enhancements (Nice-to-Have)
+
+#### Streams
+- [ ] Transcode-limit queue-wait policy (FIFO start queue) and adaptive limit (scale to CPU %) — dropped from post-MVP #5 as YAGNI.
+- [ ] Count MediaMTX-spawned on-demand transcodes toward `MAX_CONCURRENT_TRANSCODES` (currently outside the app's view).
+- [ ] Opus audio for the WHEP preview transcode (currently video-only).
 
 #### Security
 - [ ] Publish password encryption in SQLite (currently plaintext; acceptable for LAN simulator, document assumption).
@@ -263,11 +257,11 @@
 | 05. Stream Detail & WHEP Preview | 2026-08-06 | 5h | ✅ Complete |
 | 06. Tests, Docker & Hardening | 2026-08-06 | 3h | ✅ Complete |
 | **MVP Total** | — | **29h** | **✅ Complete** |
-| Post-MVP: WHEP B-frames fix | — | 3h | 📋 Backlog |
-| Post-MVP: Firefox WHEP compat | — | 2h | 📋 Backlog |
-| Post-MVP: runOnDemand mode | — | 5h | 📋 Backlog |
-| Post-MVP: Transcode CPU policies | — | 4h | 📋 Backlog |
-| Post-MVP: Light theme | — | 2h | 📋 Backlog |
+| Post-MVP 01: Pagination + transcode policy | 2026-08-06 | 3.5h | ✅ Complete |
+| Post-MVP 02: WHEP preview transcode | 2026-08-06 | 5h | ✅ Complete |
+| Post-MVP 03: runOnDemand (native MediaMTX) | 2026-08-06 | 5h | ✅ Complete |
+| Post-MVP 04: Light theme + Firefox WHEP hardening | 2026-08-06 | 4.5h | ✅ Complete |
+| **Post-MVP Total** | — | **18h** | **✅ Complete** |
 
 ---
 

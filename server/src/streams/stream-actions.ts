@@ -65,8 +65,12 @@ async function ensureFileStreamPathRegistered(row: Stream): Promise<void> {
 }
 
 async function startFileStream(row: Stream): Promise<void> {
+  // A copy-mode stream with an eager WHEP preview transcode still spawns an
+  // encoder — gate it like a transcode (review M5). On-demand previews are
+  // MediaMTX-spawned later and can't be gated here.
+  const spawnsEncoder = row.mode === 'transcode' || (row.whepPreviewTranscode && !row.runOnDemand);
   const decision = decideTranscodeLimit({
-    mode: row.mode,
+    mode: spawnsEncoder ? 'transcode' : row.mode,
     activeTranscodes: await countActiveTranscodes(),
     limit: env.MAX_CONCURRENT_TRANSCODES,
     policy: env.TRANSCODE_LIMIT_POLICY,

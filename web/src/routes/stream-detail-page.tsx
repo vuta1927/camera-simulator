@@ -96,8 +96,19 @@ export function StreamDetailPage(): ReactElement {
         <div className="min-w-0 space-y-6">
           <section aria-label="Live preview" className="overflow-hidden rounded-lg border border-border bg-card">
             <StreamPreviewFrame status={stream.status} detailLine={detailLine} errorLine={stream.lastError}>
+              {/* On-demand streams wake on a viewer attach — opening the detail page IS the
+                  intent to watch, so the player also connects while WAITING (armed). Dashboard
+                  card thumbs stay RUNNING-only so merely browsing never wakes idle streams. */}
               {whepUrl ? (
-                <WhepPlayer whepUrl={whepUrl} fallbackUrl={fallbackUrl} active={stream.status === 'RUNNING'} withControls streamMode={stream.mode} videoCodec={stream.videoCodec} whepPreviewTranscode={stream.whepPreviewTranscode} />
+                <WhepPlayer
+                  whepUrl={whepUrl}
+                  fallbackUrl={fallbackUrl}
+                  active={stream.status === 'RUNNING' || (stream.runOnDemand && stream.status === 'WAITING')}
+                  withControls
+                  streamMode={stream.mode}
+                  videoCodec={stream.videoCodec}
+                  whepPreviewTranscode={stream.whepPreviewTranscode}
+                />
               ) : null}
             </StreamPreviewFrame>
           </section>

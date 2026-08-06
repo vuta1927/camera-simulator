@@ -19,7 +19,7 @@ const log = logger.child('[whep-preview]');
  * start delay lets it come up; the retry/backoff loop absorbs the rest
  * (KISS: no readiness-poll loop). Env override exists for tests only.
  */
-const START_DELAY_MS = Number(process.env.WHEP_PREVIEW_START_DELAY_MS ?? 2000);
+const START_DELAY_MS = Number(process.env.WHEP_PREVIEW_START_DELAY_MS) || 2000;
 
 interface ManagedPreview {
   streamId: string;
@@ -68,12 +68,18 @@ export function activeCount(): number {
 export function start(stream: Stream): void {
   if (!stream.whepPreviewTranscode || isRunning(stream.id)) return;
   if (stream.runOnDemand) {
-    managed.set(stream.id, {
+    const entry: ManagedPreview = {
       streamId: stream.id, stream, proc: null, manualStop: false, retries: 0, startTimer: null, restartTimer: null, generation: 0,
-    });
-    void import('./on-demand-arming').then(({ armOnDemandPreviewPath }) =>
-      armOnDemandPreviewPath(stream).catch((err) => log.warn(`failed to arm on-demand preview for ${stream.id}: ${String(err)}`)),
-    );
+    };
+    managed.set(stream.id, entry);
+    void import('./on-demand-arming')
+      .then(async ({ armOnDemandPreviewPath }) => {
+        await armOnDemandPreviewPath(stream);
+        // stop() may have run while the arming round-trips were in flight —
+        // clean up the just-registered path so it doesn't outlive the stream.
+        if (entry.manualStop) await deletePath(previewPathFor(stream.path));
+      })
+      .catch((err) => log.warn(`failed to arm on-demand preview for ${stream.id}: ${String(err)}`));
     return;
   }
 
@@ -119,6 +125,9 @@ async function spawnPreview(entry: ManagedPreview): Promise<void> {
   try {
     await addPath(previewPath, { source: 'publisher' });
   } catch (err) {
+    // Same generation guard as the success path — a superseded attempt must
+    // not schedule a retry on top of the newer one (review M3).
+    if (entry.manualStop || entry.generation !== myGeneration) return;
     handlePreviewExit(entry, null, `preview path registration failed: ${String(err)}`);
     return;
   }

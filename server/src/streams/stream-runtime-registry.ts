@@ -95,10 +95,12 @@ export function deriveStatus(runtime: RuntimeState | undefined, stream: StatusDe
 
   // On-demand file stream: MediaMTX owns the ffmpeg process, so pid/retries
   // are meaningless — WAITING means "armed, no viewer yet", exactly like an
-  // external stream awaiting its publisher. `pid === null` guards the
+  // external stream awaiting its publisher. The pid/retries guards cover the
   // unsafe-token fallback case, where the app DID spawn its own always-on
-  // ffmpeg despite the flag — that process uses the normal file-source rules.
-  if (stream.runOnDemand && rt.pid === null) {
+  // ffmpeg despite the flag: a live or crash-looping fallback process must
+  // use the normal file-source rules (STARTING/ERROR), never read as a
+  // healthy armed WAITING (review M4).
+  if (stream.runOnDemand && rt.pid === null && rt.retries === 0 && rt.lastExitCode === null) {
     return rt.ready ? 'RUNNING' : 'WAITING';
   }
 

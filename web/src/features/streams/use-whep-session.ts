@@ -36,6 +36,14 @@ export function useWhepSession(
   const [retryNonce, setRetryNonce] = useState(0);
   const lastGoodUrlRef = useRef<string | null>(null);
 
+  // A changed target URL (e.g. preview transcode toggled on a running stream)
+  // invalidates the remembered fallback — it belongs to the OLD path (M2).
+  const prevUrlRef = useRef(whepUrl);
+  if (prevUrlRef.current !== whepUrl) {
+    prevUrlRef.current = whepUrl;
+    lastGoodUrlRef.current = null;
+  }
+
   useEffect(() => {
     if (!active) {
       setState('idle');
