@@ -5,6 +5,31 @@ import { Input, InputWithSuffix } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/features/streams/stream-form-field';
 import type { StreamForm } from '@/features/streams/use-stream-form';
+import { useStreams } from '@/hooks/use-streams';
+import { useSystemInfo } from '@/hooks/use-system-info';
+
+/**
+ * Live "N of M transcodes active" capacity hint, shown only in transcode
+ * mode. Derived entirely from already-cached queries (streams list + system
+ * info) — no extra fetches. Turns amber at/over the limit, with the suffix
+ * keyed off the server's `TRANSCODE_LIMIT_POLICY`.
+ */
+function TranscodeCapacityHint(): ReactElement | null {
+  const { streams } = useStreams();
+  const { data: system } = useSystemInfo();
+  if (!system) return null;
+
+  const active = streams.filter((s) => s.mode === 'transcode' && s.status === 'RUNNING').length;
+  const { maxConcurrentTranscodes: limit, transcodeLimitPolicy: policy } = system.limits;
+  const atLimit = active >= limit;
+  const suffix = policy === 'reject' ? 'further starts will be rejected' : 'starting more may saturate CPU';
+
+  return (
+    <p className={atLimit ? 'mt-2 font-mono text-[12px] text-status-starting' : 'mt-2 font-mono text-[12px] text-muted-foreground'}>
+      {active} of {limit} transcodes active{atLimit ? ` — ${suffix}` : ''}
+    </p>
+  );
+}
 
 /**
  * Encoding fieldset (§5.4). In copy mode the whole fieldset is DIMMED — never
@@ -73,6 +98,7 @@ export function EncodingFieldset({ form, disabled }: { form: StreamForm; disable
           </FormField>
         </div>
       </fieldset>
+      {!disabled ? <TranscodeCapacityHint /> : null}
       {disabled ? (
         <p className="mt-2 flex items-start gap-2 text-[13px] text-muted-foreground">
           <Info className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden />

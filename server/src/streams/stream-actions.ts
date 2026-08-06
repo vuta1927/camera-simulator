@@ -12,6 +12,7 @@ import * as ffmpegManager from './ffmpeg-process-manager';
 import { registerExternalPath, unregisterExternalPath } from './external-path-manager';
 import { syncPublishAuth } from './publish-auth-sync';
 import * as registry from './stream-runtime-registry';
+import { decideTranscodeLimit } from './transcode-limit-policy';
 import { assertCopyCompatible } from './stream-validation';
 import { fetchStreamRow, toStreamDto } from './stream-service';
 
@@ -61,9 +62,14 @@ async function ensureFileStreamPathRegistered(row: Stream): Promise<void> {
 }
 
 async function startFileStream(row: Stream): Promise<void> {
-  if (row.mode === 'transcode' && (await countActiveTranscodes()) >= env.MAX_CONCURRENT_TRANSCODES) {
-    throw new AppError('TRANSCODE_LIMIT', 409, `Max concurrent transcodes (${env.MAX_CONCURRENT_TRANSCODES}) reached`);
-  }
+  const decision = decideTranscodeLimit({
+    mode: row.mode,
+    activeTranscodes: await countActiveTranscodes(),
+    limit: env.MAX_CONCURRENT_TRANSCODES,
+    policy: env.TRANSCODE_LIMIT_POLICY,
+  });
+  // `reject` must fire before any DB mutation — the 409 leaves desiredState untouched.
+  if (!decision.allow) throw new AppError('TRANSCODE_LIMIT', 409, decision.message);
   if (!row.videoId) throw new AppError('INVALID_STREAM', 400, 'File stream is missing a video reference');
 
   const video = await fetchVideoRow(row.videoId);
@@ -75,6 +81,7 @@ async function startFileStream(row: Stream): Promise<void> {
   registry.patchRuntime(row.id, { retries: 0, lastError: null, lastExitCode: null });
   ffmpegManager.start({ ...row, desiredState: 'running' }, video.storedPath);
   appendEvent(row.id, 'info', 'Start requested');
+  if (decision.warning !== null) appendEvent(row.id, 'warn', decision.warning);
 }
 
 async function startExternalStream(row: Stream): Promise<void> {

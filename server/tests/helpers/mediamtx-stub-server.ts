@@ -16,6 +16,10 @@ export interface MediamtxStubServer {
   hasPath(name: string): boolean;
   /** Makes the next `addPath(name, ...)` return 400 without registering it — simulates a genuine validation rejection (not a duplicate). */
   forceAddRejection(name: string): void;
+  /** Registers `count` synthetic paths (`prefix0..prefixN-1`) directly — exercises `paths/list` pagination without N addPath round-trips. */
+  seedPaths(count: number, prefix?: string): void;
+  /** Overrides the `pageCount` reported by `paths/list` (items still sliced honestly) — simulates a malformed/bogus pageCount. */
+  forcePageCount(pageCount: number | null): void;
   getGlobalConfig(): Record<string, unknown>;
   close(): Promise<void>;
 }
@@ -42,6 +46,7 @@ async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
 export async function startMediamtxStub(): Promise<MediamtxStubServer> {
   const paths = new Map<string, PathState>();
   const forcedRejections = new Set<string>();
+  let forcedPageCount: number | null = null;
   let globalConfig: Record<string, unknown> = { authInternalUsers: [] };
   const calls: RecordedCall[] = [];
 
@@ -57,15 +62,21 @@ export async function startMediamtxStub(): Promise<MediamtxStubServer> {
         res.end(json !== undefined ? JSON.stringify(json) : '');
       };
 
-      if (method === 'GET' && url === '/v3/paths/list') {
-        const items = [...paths.entries()].map(([name, state]) => ({
+      if (method === 'GET' && url.startsWith('/v3/paths/list')) {
+        // Mirrors real mediamtx v1.20.0 pagination: 0-based `page`, default `itemsPerPage` 100.
+        const query = new URL(url, 'http://stub').searchParams;
+        const itemsPerPage = Number(query.get('itemsPerPage') ?? 100);
+        const page = Number(query.get('page') ?? 0);
+        const all = [...paths.entries()].map(([name, state]) => ({
           name,
           confName: name,
           ready: state.ready,
           online: state.ready,
           readers: state.readers,
         }));
-        send(200, { itemCount: items.length, pageCount: 1, items });
+        const items = all.slice(page * itemsPerPage, (page + 1) * itemsPerPage);
+        const pageCount = forcedPageCount ?? Math.max(1, Math.ceil(all.length / itemsPerPage));
+        send(200, { itemCount: all.length, pageCount, items });
         return;
       }
 
@@ -150,6 +161,14 @@ export async function startMediamtxStub(): Promise<MediamtxStubServer> {
     },
     hasPath: (name) => paths.has(name),
     forceAddRejection: (name) => forcedRejections.add(name),
+    seedPaths(count, prefix = 'seeded') {
+      for (let i = 0; i < count; i += 1) {
+        paths.set(`${prefix}${i}`, { conf: { source: 'publisher' }, ready: false, readers: [] });
+      }
+    },
+    forcePageCount: (pageCount) => {
+      forcedPageCount = pageCount;
+    },
     getGlobalConfig: () => globalConfig,
     close: () => new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
   };

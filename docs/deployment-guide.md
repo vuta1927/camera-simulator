@@ -81,6 +81,7 @@ docker compose up -d --build
 | `DATA_DIR` | `./data` | ✓ | `/app/data` (bind-mounted) |
 | `MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | ✓ | ✓ |
 | `MAX_CONCURRENT_TRANSCODES` | `4` | ✓ | ✓ |
+| `TRANSCODE_LIMIT_POLICY` | `warn` | `warn` proceeds past the limit + logs a warn event; `reject` returns 409 | same |
 | `POLL_INTERVAL_MS` | `1000` | ✓ | ✓ |
 | `WHEP_PROXY` | `0` | set `1` to enable the `/whep/*` same-origin CORS fallback | same |
 

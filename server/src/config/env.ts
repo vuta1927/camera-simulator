@@ -57,6 +57,8 @@ const envSchema = z.object({
 
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(2147483648),
   MAX_CONCURRENT_TRANSCODES: z.coerce.number().int().positive().default(4),
+  /** What happens when a transcode start would exceed the limit: `warn` (default) proceeds + logs a warn stream event; `reject` returns 409. */
+  TRANSCODE_LIMIT_POLICY: z.enum(['warn', 'reject']).default('warn'),
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
 });
 

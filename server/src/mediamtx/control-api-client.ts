@@ -86,11 +86,32 @@ async function request(method: string, urlPath: string, body?: unknown): Promise
   return { status: res.status, json: text.length > 0 ? safeJsonParse(text) : null };
 }
 
-/** `GET /v3/paths/list` — up to 100 items (mediamtx default page size), enough for this app's scale. */
+/** Large page size keeps the common case (<1000 paths) to a single request per 1s poller tick. */
+const PATHS_PAGE_SIZE = 1000;
+/** Hard cap on the page loop — bounds the fetch even if MediaMTX reports a bogus `pageCount`. */
+const MAX_LIST_PAGES = 20;
+
+/**
+ * `GET /v3/paths/list` — fetches ALL pages, not just the first (mediamtx
+ * defaults to 100 items/page; >100 streams would otherwise silently
+ * mis-report status). `page` is 0-based per the mediamtx v3 OpenAPI spec;
+ * the by-name dedupe below additionally makes the loop correct even under
+ * 1-based indexing (a duplicated page collapses, the loop terminates on
+ * `itemCount`/empty-page/`MAX_LIST_PAGES`).
+ */
 export async function listPaths(): Promise<MediamtxPathListItem[]> {
-  const { status, json } = await request('GET', '/v3/paths/list');
-  if (status !== 200) throw new MediamtxApiError(status, json, `listPaths failed with status ${status}`);
-  return (json as PathsListResponse).items ?? [];
+  const byName = new Map<string, MediamtxPathListItem>();
+  for (let page = 0; page < MAX_LIST_PAGES; page += 1) {
+    const { status, json } = await request('GET', `/v3/paths/list?itemsPerPage=${PATHS_PAGE_SIZE}&page=${page}`);
+    if (status !== 200) throw new MediamtxApiError(status, json, `listPaths failed with status ${status}`);
+    const resp = json as PathsListResponse;
+    const items = resp.items ?? [];
+    if (items.length === 0) break;
+    for (const item of items) byName.set(item.name, item);
+    if (byName.size >= (resp.itemCount ?? 0)) break;
+    if (page + 1 >= (resp.pageCount ?? 1)) break;
+  }
+  return [...byName.values()];
 }
 
 /** `GET /v3/config/paths/get/{name}` — returns `null` on 404 (path not configured) instead of throwing. */

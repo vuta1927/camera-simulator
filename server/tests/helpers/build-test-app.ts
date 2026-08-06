@@ -15,6 +15,8 @@ export interface TestApp {
 export interface BuildTestAppOptions {
   /** Overrides `MAX_CONCURRENT_TRANSCODES` for fast limit tests. Default: 10 (effectively unlimited). */
   maxConcurrentTranscodes?: number;
+  /** Overrides `TRANSCODE_LIMIT_POLICY`. Default: `warn` (matches production default). */
+  transcodeLimitPolicy?: 'warn' | 'reject';
   /** Starts the real 1-tick status-poller so SSE `stream-state` diffs actually fire. Off by default. */
   withPoller?: boolean;
   /** Poll interval when `withPoller` is set — kept short so tests don't wait a full second per tick. */
@@ -50,6 +52,7 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
   process.env.NODE_ENV = 'test';
   process.env.MEDIAMTX_API_PORT = String(mediamtx.port);
   process.env.MAX_CONCURRENT_TRANSCODES = String(options.maxConcurrentTranscodes ?? 10);
+  process.env.TRANSCODE_LIMIT_POLICY = options.transcodeLimitPolicy ?? 'warn';
   process.env.POLL_INTERVAL_MS = String(options.pollIntervalMs ?? 75);
 
   const { runMigrations } = await import('../../src/db/migrate');

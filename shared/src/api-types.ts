@@ -34,5 +34,7 @@ export interface SystemInfoResponse {
   limits: {
     maxUploadBytes: number;
     maxConcurrentTranscodes: number;
+    /** `warn`: starting past the limit proceeds with a warn event; `reject`: server returns 409. */
+    transcodeLimitPolicy: 'warn' | 'reject';
   };
 }

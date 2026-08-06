@@ -37,6 +37,7 @@ export async function systemRoutes(app: FastifyInstance): Promise<void> {
       limits: {
         maxUploadBytes: env.MAX_UPLOAD_BYTES,
         maxConcurrentTranscodes: env.MAX_CONCURRENT_TRANSCODES,
+        transcodeLimitPolicy: env.TRANSCODE_LIMIT_POLICY,
       },
     };
   });

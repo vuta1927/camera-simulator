@@ -34,7 +34,7 @@ async function uploadFixtureVideo(app: TestApp['app']): Promise<VideoDto> {
 }
 
 beforeAll(async () => {
-  testApp = await buildTestApp({ maxConcurrentTranscodes: 1 });
+  testApp = await buildTestApp({ maxConcurrentTranscodes: 1, transcodeLimitPolicy: 'reject' });
   video = await uploadFixtureVideo(testApp.app);
 
   const { setSpawnImplForTests } = await import('../../src/streams/ffmpeg-process-manager');
@@ -131,7 +131,7 @@ describe('/api/streams — start/stop against a fake (real-process) ffmpeg', () 
   }, 10000);
 });
 
-describe('/api/streams — transcode concurrency limit', () => {
+describe('/api/streams — transcode concurrency limit (TRANSCODE_LIMIT_POLICY=reject)', () => {
   it('blocks starting a second transcode stream once MAX_CONCURRENT_TRANSCODES (=1) is reached', async () => {
     const { isRunning } = await import('../../src/streams/ffmpeg-process-manager');
 
