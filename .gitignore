@@ -42,3 +42,7 @@ Thumbs.db
 .claude/hooks/.logs/
 .claude/session-state/
 .claude/chrome-devtools/
+
+# mediamtx-generated self-signed TLS material (spike/test artifacts)
+auto.crt
+auto.key
