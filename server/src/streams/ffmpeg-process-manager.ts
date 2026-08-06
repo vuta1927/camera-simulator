@@ -2,7 +2,7 @@ import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from 'node:c
 import { env } from '../config/env';
 import type { Stream } from '../db/schema';
 import { append as appendEvent } from '../events/stream-event-log';
-import { addPath } from '../mediamtx/control-api-client';
+import { addPath, resolveMediamtxAddress } from '../mediamtx/control-api-client';
 import { verifyBinaries } from '../media/ffmpeg-binaries';
 import { logger } from '../utils/logger';
 import { killTree, registerChild, unregisterChild } from '../utils/process-kill';
@@ -132,8 +132,11 @@ async function spawnProcess(entry: ManagedStream): Promise<void> {
   // attempt still correctly bails instead of double-spawning.
   if (entry.manualStop || entry.generation !== myGeneration) return;
 
+  const rtspHost = await resolveMediamtxAddress();
+  if (entry.manualStop || entry.generation !== myGeneration) return;
+
   const ffmpegPath = verifyBinaries().ffmpeg.path;
-  const rtspUrl = `rtsp://127.0.0.1:${env.RTSP_PORT}/${entry.stream.path}`;
+  const rtspUrl = `rtsp://${rtspHost}:${env.RTSP_PORT}/${entry.stream.path}`;
   const args = buildFfmpegArgs({ stream: entry.stream, inputPath: entry.inputPath, rtspUrl });
 
   const proc = spawnImpl(ffmpegPath, args, buildFfmpegSpawnOptions());

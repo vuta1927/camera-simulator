@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { env } from '../config/env';
+import { mediamtxHost } from '../mediamtx/control-api-client';
 
 /** Headers worth forwarding back from MediaMTX's WHEP endpoint. */
 const RESPONSE_HEADERS = ['content-type', 'location', 'etag'] as const;
@@ -20,7 +21,7 @@ export async function whepProxyPlugin(app: FastifyInstance): Promise<void> {
   // WHEP bodies are `application/sdp` — Fastify has no parser for it by default.
   app.addContentTypeParser('application/sdp', { parseAs: 'string' }, (_req, body, done) => done(null, body));
 
-  const upstreamBase = `http://127.0.0.1:${env.WEBRTC_PORT}`;
+  const upstreamBase = `http://${mediamtxHost()}:${env.WEBRTC_PORT}`;
 
   async function forward(
     method: 'POST' | 'DELETE',

@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises';
 import { env } from '../config/env';
 
 const TIMEOUT_MS = 3000;
@@ -60,6 +61,53 @@ interface PathsListResponse {
 function baseUrl(): string {
   if (env.MEDIAMTX_MANAGED === '0' && env.MEDIAMTX_API_URL) return env.MEDIAMTX_API_URL;
   return `http://127.0.0.1:${env.MEDIAMTX_API_PORT}`;
+}
+
+/**
+ * Hostname the app itself must dial to reach MediaMTX's RTSP/WHEP ports —
+ * shares `MEDIAMTX_API_URL`'s hostname in unmanaged mode (Docker Compose,
+ * where MediaMTX is a separate container reachable only by its service name,
+ * e.g. `mediamtx`), otherwise `127.0.0.1` (managed mode spawns MediaMTX as a
+ * child sharing this process's network namespace).
+ *
+ * Only for connections the app process originates (publish-side ffmpeg spawned
+ * by `ffmpeg-process-manager`/`whep-preview-manager`, the WHEP signalling
+ * proxy). Commands MediaMTX spawns itself via `runOnDemand` (see
+ * `on-demand-arming.ts`) correctly keep `127.0.0.1` — that ffmpeg runs inside
+ * MediaMTX's own container/namespace, not the app's.
+ */
+export function mediamtxHost(): string {
+  if (env.MEDIAMTX_MANAGED === '0' && env.MEDIAMTX_API_URL) {
+    try {
+      return new URL(env.MEDIAMTX_API_URL).hostname;
+    } catch {
+      return '127.0.0.1';
+    }
+  }
+  return '127.0.0.1';
+}
+
+const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * IP literal for URLs the spawned ffmpeg process itself must dial (RTSP
+ * publish/pull). `ffmpeg-static`'s prebuilt binary is a statically-linked
+ * glibc binary, which can only resolve `/etc/hosts` entries and numeric
+ * literals — NSS-based lookups (dynamically loaded at runtime) are
+ * unavailable, so resolving Docker Compose's embedded-DNS service name (e.g.
+ * `mediamtx`) segfaults it outright, even though Node's own resolver (used by
+ * `fetch()` for the Control API) handles the same name fine. Resolve via
+ * Node's DNS here and hand ffmpeg a literal IP instead of the hostname.
+ */
+export async function resolveMediamtxAddress(): Promise<string> {
+  const host = mediamtxHost();
+  if (host === 'localhost' || IPV4_RE.test(host)) return host;
+  try {
+    const { address } = await lookup(host);
+    return address;
+  } catch {
+    return host;
+  }
 }
 
 function safeJsonParse(text: string): unknown {

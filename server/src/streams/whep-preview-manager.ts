@@ -2,7 +2,7 @@ import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
 import { env } from '../config/env';
 import type { Stream } from '../db/schema';
 import { append as appendEvent } from '../events/stream-event-log';
-import { addPath, deletePath } from '../mediamtx/control-api-client';
+import { addPath, deletePath, resolveMediamtxAddress } from '../mediamtx/control-api-client';
 import { verifyBinaries } from '../media/ffmpeg-binaries';
 import { logger } from '../utils/logger';
 import { MAX_RETRIES, nextDelayMs } from '../utils/backoff';
@@ -133,10 +133,13 @@ async function spawnPreview(entry: ManagedPreview): Promise<void> {
   }
   if (entry.manualStop || entry.generation !== myGeneration) return;
 
+  const rtspHost = await resolveMediamtxAddress();
+  if (entry.manualStop || entry.generation !== myGeneration) return;
+
   const ffmpegPath = verifyBinaries().ffmpeg.path;
   const args = buildWhepPreviewArgs({
-    sourceRtspUrl: `rtsp://127.0.0.1:${env.RTSP_PORT}/${entry.stream.path}`,
-    targetRtspUrl: `rtsp://127.0.0.1:${env.RTSP_PORT}/${previewPath}`,
+    sourceRtspUrl: `rtsp://${rtspHost}:${env.RTSP_PORT}/${entry.stream.path}`,
+    targetRtspUrl: `rtsp://${rtspHost}:${env.RTSP_PORT}/${previewPath}`,
     bitrateKbps: entry.stream.bitrateKbps,
     fps: entry.stream.fps,
   });
