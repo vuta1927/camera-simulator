@@ -9,6 +9,7 @@ import { logger } from '../utils/logger';
 import { env } from '../config/env';
 import { addPath } from '../mediamtx/control-api-client';
 import * as ffmpegManager from './ffmpeg-process-manager';
+import * as previewManager from './whep-preview-manager';
 import { registerExternalPath, unregisterExternalPath } from './external-path-manager';
 import { syncPublishAuth } from './publish-auth-sync';
 import * as registry from './stream-runtime-registry';
@@ -28,9 +29,10 @@ async function fetchVideoRow(id: string): Promise<Video> {
   return row;
 }
 
+/** Live primary transcodes + live WHEP preview transcodes — both burn encoder CPU against the same limit. */
 async function countActiveTranscodes(): Promise<number> {
   const rows = await db.select({ id: streams.id }).from(streams).where(eq(streams.mode, 'transcode'));
-  return rows.filter((r) => ffmpegManager.isRunning(r.id)).length;
+  return rows.filter((r) => ffmpegManager.isRunning(r.id)).length + previewManager.activeCount();
 }
 
 function buildActionResult(row: Stream): StreamActionResult {
@@ -80,6 +82,7 @@ async function startFileStream(row: Stream): Promise<void> {
   await setDesiredState(row.id, 'running');
   registry.patchRuntime(row.id, { retries: 0, lastError: null, lastExitCode: null });
   ffmpegManager.start({ ...row, desiredState: 'running' }, video.storedPath);
+  previewManager.start({ ...row, desiredState: 'running' });
   appendEvent(row.id, 'info', 'Start requested');
   if (decision.warning !== null) appendEvent(row.id, 'warn', decision.warning);
 }
@@ -92,6 +95,7 @@ async function startExternalStream(row: Stream): Promise<void> {
   } finally {
     await syncPublishAuth();
   }
+  previewManager.start(row);
   appendEvent(row.id, 'info', 'Start requested (awaiting publisher)');
 }
 
@@ -109,6 +113,7 @@ export async function stopStream(id: string): Promise<StreamActionResult> {
   const row = await fetchStreamRow(id);
   await setDesiredState(id, 'stopped');
 
+  await previewManager.stop(id);
   if (row.sourceType === 'file') {
     await ffmpegManager.stop(id);
     appendEvent(id, 'info', 'Stop requested');
@@ -151,9 +156,11 @@ async function reconcileRunningStreams(reason: string): Promise<void> {
         const video = await fetchVideoRow(row.videoId);
         await ensureFileStreamPathRegistered(row);
         if (!ffmpegManager.isRunning(row.id)) ffmpegManager.start(row, video.storedPath);
+        previewManager.start(row);
         appendEvent(row.id, 'info', `Reconciled (${reason}): path ensured, ffmpeg running`);
       } else {
         await registerExternalPath(row);
+        previewManager.start(row);
         appendEvent(row.id, 'info', `Reconciled (${reason}): path re-registered`);
       }
     } catch (err) {

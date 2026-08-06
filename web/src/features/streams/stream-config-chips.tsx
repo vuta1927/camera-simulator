@@ -38,6 +38,7 @@ export function buildStreamChips(stream: StreamView): Chip[] {
   if (stream.fps) chips.push({ label: `${stream.fps}fps`, tone: 'neutral' });
   if (stream.bitrateKbps) chips.push({ label: formatBitrate(stream.bitrateKbps), tone: 'neutral' });
   if (stream.hasPublishAuth) chips.push({ label: 'AUTH', tone: 'neutral' });
+  if (stream.whepPreviewTranscode) chips.push({ label: 'PREVIEW TX', tone: 'neutral' });
   return chips;
 }
 

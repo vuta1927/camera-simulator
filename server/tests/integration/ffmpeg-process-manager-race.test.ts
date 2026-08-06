@@ -42,6 +42,7 @@ function makeStream(overrides: Partial<Stream> = {}): Stream {
     audioMode: 'copy',
     audioBitrateKbps: null,
     loop: true,
+    whepPreviewTranscode: false,
     publishUser: null,
     publishPass: null,
     desiredState: 'stopped',

@@ -42,6 +42,8 @@ export const streams = sqliteTable('streams', {
     .default('copy'),
   audioBitrateKbps: integer('audio_bitrate_kbps'),
   loop: integer('loop', { mode: 'boolean' }).notNull().default(true),
+  /** Opt-in: publish a second WebRTC-friendly `{path}-preview` (H.264 baseline, no B-frames, video-only) for the browser preview; the primary path is untouched. */
+  whepPreviewTranscode: integer('whep_preview_transcode', { mode: 'boolean' }).notNull().default(false),
   publishUser: text('publish_user'),
   publishPass: text('publish_pass'),
   desiredState: text('desired_state', { enum: ['running', 'stopped'] })

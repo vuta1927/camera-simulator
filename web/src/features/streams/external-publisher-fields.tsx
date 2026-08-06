@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PublishUrlPanel } from '@/features/streams/publish-url-panel';
 import type { StreamForm } from '@/features/streams/use-stream-form';
+import { WhepPreviewTranscodeSwitch } from '@/features/streams/whep-preview-transcode-switch';
 
 /**
  * EXTERNAL PUBLISHER branch (§5.11): publish-URL panel + optional publish
@@ -50,6 +51,8 @@ export function ExternalPublisherFields({ form, editingWithAuth }: { form: Strea
         </div>
         <p className="mt-1.5 text-[13px] text-muted-foreground">Leave empty to allow any publisher on this path.</p>
       </div>
+
+      <WhepPreviewTranscodeSwitch form={form} />
     </>
   );
 }

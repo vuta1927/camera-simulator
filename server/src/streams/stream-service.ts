@@ -11,6 +11,7 @@ import { logger } from '../utils/logger';
 import { deriveStatus, getRuntime, removeRuntime } from './stream-runtime-registry';
 import { assertCopyCompatible, createStreamSchema, parseExternalPatchInput, parseFilePatchInput, type PatchInput } from './stream-validation';
 import { syncPublishAuth } from './publish-auth-sync';
+import { previewPathFor } from './whep-preview-path';
 
 const log = logger.child('[stream-service]');
 
@@ -34,6 +35,8 @@ export function toStreamDto(row: Stream): StreamDto {
     audioMode: row.audioMode,
     audioBitrateKbps: row.audioBitrateKbps,
     loop: row.loop,
+    whepPreviewTranscode: row.whepPreviewTranscode,
+    whepPreviewPath: row.whepPreviewTranscode ? previewPathFor(row.path) : null,
     publishUser: row.publishUser,
     hasPublishAuth: row.publishUser !== null,
     desiredState: row.desiredState,
@@ -85,6 +88,7 @@ function toInsertValues(parsed: ReturnType<typeof createStreamSchema.parse>): Ne
       audioMode: parsed.audioMode,
       audioBitrateKbps: parsed.audioBitrateKbps ?? null,
       loop: parsed.loop,
+      whepPreviewTranscode: parsed.whepPreviewTranscode,
       publishUser: null,
       publishPass: null,
     };
@@ -104,6 +108,7 @@ function toInsertValues(parsed: ReturnType<typeof createStreamSchema.parse>): Ne
     audioMode: 'copy',
     audioBitrateKbps: null,
     loop: true,
+    whepPreviewTranscode: parsed.whepPreviewTranscode,
     publishUser: parsed.publishUser ?? null,
     publishPass: parsed.publishPass ?? null,
   };
@@ -170,6 +175,13 @@ export async function updateStream(id: string, input: unknown): Promise<PatchStr
     const videoIdAfterUpdate = filePatch.videoId ?? existing.videoId;
     if (modeAfterUpdate === 'copy' && videoIdAfterUpdate) {
       assertCopyCompatible(await getVideoById(videoIdAfterUpdate));
+    }
+    // Same cross-field rule as create: a transcoded file stream is already WebRTC-friendly.
+    const previewAfterUpdate = filePatch.whepPreviewTranscode ?? existing.whepPreviewTranscode;
+    if (modeAfterUpdate === 'transcode' && previewAfterUpdate) {
+      throw new AppError('VALIDATION_ERROR', 400, 'Preview transcode is only for copy-mode or external streams', {
+        field: 'whepPreviewTranscode',
+      });
     }
     parsed = filePatch;
   } else {
@@ -246,6 +258,9 @@ export async function deleteStream(id: string): Promise<void> {
 
   const { removeManaged } = await import('./ffmpeg-process-manager');
   removeManaged(id);
+  const previewManager = await import('./whep-preview-manager');
+  await previewManager.stop(id); // no-op when never started; also deletes the preview path
+  previewManager.removeManaged(id);
   const { removeStreamTracking } = await import('./status-poller');
   removeStreamTracking(id);
 
@@ -253,6 +268,9 @@ export async function deleteStream(id: string): Promise<void> {
   // deletes it; a never-started stream never registered one) — 404 = success
   // inside deletePath either way. Never fails the delete over MediaMTX cleanup.
   await deletePath(row.path).catch((err) => log.warn(`failed to delete MediaMTX path "${row.path}": ${String(err)}`));
+  if (row.whepPreviewTranscode) {
+    await deletePath(previewPathFor(row.path)).catch((err) => log.warn(`failed to delete preview path: ${String(err)}`));
+  }
 
   await syncPublishAuth();
 }

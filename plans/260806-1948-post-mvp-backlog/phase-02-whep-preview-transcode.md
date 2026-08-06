@@ -1,7 +1,7 @@
 # Phase 02 — Per-stream WHEP preview transcode
 
 **Roadmap item:** #1 (WHEP B-frames issue, Medium)
-**Priority:** P2 · **Status:** pending · **Effort:** 5h · **Depends on:** phase 01 · **Blocks:** phase 04 (shares `whep-player.tsx`)
+**Priority:** P2 · **Status:** complete (2026-08-06) · **Effort:** 5h · **Depends on:** phase 01 · **Blocks:** phase 04 (shares `whep-player.tsx`)
 
 ## Context links
 
@@ -108,20 +108,22 @@ Create
 
 ## Todo list
 
-- [ ] 1. `whep-preview-path.ts` + path-collision guard in create validation
-- [ ] 2. Schema column + `drizzle-kit generate` → `0001_*.sql` committed; verify upgrade of existing `data/app.db`
-- [ ] 3. Shared types (`whepPreviewTranscode`, `whepPreviewPath`)
-- [ ] 4. Zod create/patch field + file+transcode refine
-- [ ] 5. `whep-preview-args-builder.ts` (pure)
-- [ ] 6. `whep-preview-manager.ts` (spawn/backoff/stop/PID registry/DI seam)
-- [ ] 7. Lifecycle wiring: start/stop/restart/reconcile/delete
-- [ ] 8. `publish-auth-sync` includes preview paths in the anonymous allow-list
-- [ ] 9. Poller ignores preview paths
-- [ ] 10. Preview processes count toward the transcode limit
-- [ ] 11. `stopAll()` in graceful shutdown
-- [ ] 12. Web: form field ×4 + toggles ×2 + chip + WHEP URL switch
-- [ ] 13. README + system-architecture updates
-- [ ] 14. Tests + `npm run lint && npm test` green
+- [x] 1. `whep-preview-path.ts` + path-collision guard in create validation (guard lives in `pathSchema.refine` → applies to create AND patch)
+- [x] 2. Schema column + `drizzle-kit generate` → `drizzle/0001_rare_prism.sql` committed (additive, `DEFAULT false NOT NULL`); live `data/app.db` upgrade happens at next boot via `runMigrations()` (DB currently held by the user's running Docker instance — not touched)
+- [x] 3. Shared types (`whepPreviewTranscode`, `whepPreviewPath`)
+- [x] 4. Zod create/patch field + file+transcode refine (create: superRefine; patch: cross-field check in `updateStream` where the existing row is known)
+- [x] 5. `whep-preview-args-builder.ts` (pure)
+- [x] 6. `whep-preview-manager.ts` (spawn/backoff/stop/PID registry/DI seam; retries tracked locally — never in the stream runtime registry; `WHEP_PREVIEW_START_DELAY_MS` env seam for tests)
+- [x] 7. Lifecycle wiring: start/stop/restart/reconcile/delete (+ external-stream starts also launch previews)
+- [x] 8. `publish-auth-sync` includes preview paths in the anonymous allow-list
+- [x] 9. Poller ignores preview paths — **no code change needed** (deviation): the poller matches by `pathByName.get(row.path)`, so preview items are never consulted; the collision guard (item 1) closes the only aliasing hole
+- [x] 10. Preview processes count toward the transcode limit (`countActiveTranscodes` + `previewManager.activeCount()`)
+- [x] 11. `stopAll()` in graceful shutdown (before primary `stopAll`)
+- [x] 12. Web: form field ×4 + shared `whep-preview-transcode-switch.tsx` in both branches + `PREVIEW TX` chip + WHEP URL uses `whepPreviewPath ?? path` (card + detail)
+- [x] 13. README troubleshooting rewrite + system-architecture "WHEP preview transcode" section
+- [x] 14. Tests: unit args-builder (6) + preview-path (4) + validation (6); integration whep-preview (6 incl. auth allow-list assert) — `npm run lint && npm test` green, 168 passed
+
+**Manual E2E (B-frame source in Chrome/VLC):** not run this session — dev ports are held by the user's live Docker instance; covered by the checklist in README when the user next runs natively.
 
 ## Tests to add
 

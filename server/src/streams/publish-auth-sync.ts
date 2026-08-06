@@ -3,6 +3,7 @@ import { db } from '../db/client';
 import { streams } from '../db/schema';
 import { patchGlobal, type AuthInternalUser, type AuthPermission } from '../mediamtx/control-api-client';
 import { logger } from '../utils/logger';
+import { previewPathFor } from './whep-preview-path';
 
 const log = logger.child('[publish-auth]');
 
@@ -103,12 +104,23 @@ export function buildAuthInternalUsers(
  * open to anonymous publish, or an unrelated stream unable to publish).
  */
 export async function syncPublishAuth(): Promise<void> {
-  const rows = await db.select({ path: streams.path, publishUser: streams.publishUser, publishPass: streams.publishPass }).from(streams);
+  const rows = await db
+    .select({
+      path: streams.path,
+      publishUser: streams.publishUser,
+      publishPass: streams.publishPass,
+      whepPreviewTranscode: streams.whepPreviewTranscode,
+    })
+    .from(streams);
 
-  const allPaths = rows.map((r) => r.path);
+  // Preview paths go in the ANONYMOUS list only, never the authed list —
+  // the preview publisher is the local unauthenticated preview ffmpeg. If a
+  // preview path is missing here while any stream has auth, MediaMTX 401s
+  // the preview publish and the preview silently never appears.
+  const allPaths = rows.flatMap((r) => (r.whepPreviewTranscode ? [r.path, previewPathFor(r.path)] : [r.path]));
   const authedStreams: AuthedStream[] = rows
-    .filter((r): r is { path: string; publishUser: string; publishPass: string | null } => r.publishUser !== null)
-    .map((r) => ({ path: r.path, publishUser: r.publishUser, publishPass: r.publishPass ?? '' }));
+    .filter((r) => r.publishUser !== null)
+    .map((r) => ({ path: r.path, publishUser: r.publishUser as string, publishPass: r.publishPass ?? '' }));
 
   // Docker unmanaged mode: the app calls the Control API from a different
   // container (a non-loopback IP on the compose network), so a loopback-only

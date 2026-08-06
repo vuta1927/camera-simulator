@@ -55,7 +55,7 @@ export function StreamDetailPage(): ReactElement {
   const { id } = useParams<{ id: string }>();
   const { streams, isLoading } = useStreams();
   const stream = streams.find((s) => s.id === id);
-  const { whepUrl, fallbackUrl } = useWhepUrl(stream?.path ?? '');
+  const { whepUrl, fallbackUrl } = useWhepUrl(stream ? (stream.whepPreviewPath ?? stream.path) : '');
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 

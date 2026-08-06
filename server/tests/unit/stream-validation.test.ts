@@ -136,3 +136,42 @@ describe('assertCopyCompatible', () => {
     }
   });
 });
+
+describe('createStreamSchema — whepPreviewTranscode (phase 02)', () => {
+  const fileBase = { sourceType: 'file' as const, name: 'Cam', path: 'cam-preview-flag', videoId: 'vid1' };
+
+  it('defaults to false on both branches', () => {
+    const file = createStreamSchema.parse(fileBase);
+    expect(file.whepPreviewTranscode).toBe(false);
+    const ext = createStreamSchema.parse({ sourceType: 'external', name: 'Relay', path: 'relay-x' });
+    expect(ext.whepPreviewTranscode).toBe(false);
+  });
+
+  it('accepts file + copy + flag', () => {
+    const parsed = createStreamSchema.parse({ ...fileBase, mode: 'copy', whepPreviewTranscode: true });
+    expect(parsed.whepPreviewTranscode).toBe(true);
+  });
+
+  it('rejects file + transcode + flag with the field path', () => {
+    const result = createStreamSchema.safeParse({ ...fileBase, mode: 'transcode', whepPreviewTranscode: true });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((i) => i.path[0] === 'whepPreviewTranscode')).toBe(true);
+    }
+  });
+
+  it('accepts external + flag', () => {
+    const parsed = createStreamSchema.parse({ sourceType: 'external', name: 'Relay', path: 'relay-y', whepPreviewTranscode: true });
+    expect(parsed.whepPreviewTranscode).toBe(true);
+  });
+
+  it('rejects a user path ending in -preview (reserved for preview streams)', () => {
+    expect(() => createStreamSchema.parse({ ...fileBase, path: 'cam1-preview' })).toThrow();
+    expect(() => parseFilePatchInput({ path: 'cam1-preview' })).toThrow();
+  });
+
+  it('patch schemas accept the flag on both source types', () => {
+    expect(parseFilePatchInput({ whepPreviewTranscode: true })).toEqual({ whepPreviewTranscode: true });
+    expect(parseExternalPatchInput({ whepPreviewTranscode: false })).toEqual({ whepPreviewTranscode: false });
+  });
+});

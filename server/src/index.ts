@@ -9,6 +9,7 @@ import { createExternalMediamtxSupervisor } from './mediamtx/external-mediamtx-s
 import { createMediamtxSupervisor, type MediamtxSupervisor } from './mediamtx/process-supervisor';
 import { reconcileOnBoot } from './streams/stream-actions';
 import { stopAll } from './streams/ffmpeg-process-manager';
+import { stopAll as stopAllPreviews } from './streams/whep-preview-manager';
 import { startPoller, stopPoller } from './streams/status-poller';
 import { ensureDirs, sweepTmp } from './utils/file-paths';
 import { killAllRegistered } from './utils/process-kill';
@@ -54,6 +55,7 @@ async function main(): Promise<void> {
     try {
       await app.close();
       stopPoller();
+      await stopAllPreviews();
       await stopAll();
       await mediamtx.stop();
       await killAllRegistered();

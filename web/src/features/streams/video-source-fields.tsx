@@ -9,6 +9,7 @@ import { EncodingFieldset } from '@/features/streams/encoding-fieldset';
 import { ModeToggle } from '@/features/streams/mode-toggle';
 import { FormField } from '@/features/streams/stream-form-field';
 import type { StreamForm } from '@/features/streams/use-stream-form';
+import { WhepPreviewTranscodeSwitch } from '@/features/streams/whep-preview-transcode-switch';
 import { cn } from '@/lib/utils';
 
 function videoOptionLabel(video: VideoDto): string {
@@ -104,6 +105,8 @@ export function VideoSourceFields({ form }: { form: StreamForm }): ReactElement 
       <AudioModeRadio value={form.watch('audioMode')} onChange={(v) => form.setValue('audioMode', v, { shouldDirty: true })} />
 
       <LoopSwitch form={form} />
+
+      {mode === 'copy' ? <WhepPreviewTranscodeSwitch form={form} /> : null}
     </>
   );
 }

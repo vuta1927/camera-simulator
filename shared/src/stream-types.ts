@@ -66,6 +66,10 @@ export interface StreamDto {
   audioMode: AudioMode;
   audioBitrateKbps: number | null;
   loop: boolean;
+  /** Opt-in: a second WebRTC-friendly `{path}-preview` publish exists for the browser preview (primary RTSP untouched). */
+  whepPreviewTranscode: boolean;
+  /** The preview path when `whepPreviewTranscode` is on, else `null`. WHEP players should use `whepPreviewPath ?? path`. */
+  whepPreviewPath: string | null;
   publishUser: string | null;
   /** Never returned by the API — presence indicated via `hasPublishAuth`. */
   publishPass?: never;
@@ -94,6 +98,7 @@ export interface CreateStreamInput {
   audioMode?: AudioMode;
   audioBitrateKbps?: number;
   loop?: boolean;
+  whepPreviewTranscode?: boolean;
   publishUser?: string;
   publishPass?: string;
 }

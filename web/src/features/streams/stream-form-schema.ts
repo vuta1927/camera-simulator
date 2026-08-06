@@ -41,6 +41,8 @@ const baseStreamFormFields = {
   preset: z.enum(PRESET_VALUES),
   audioMode: z.enum(['copy', 'aac', 'none']),
   loop: z.boolean(),
+  // Shared by both branches — allowed for file+copy and external streams only.
+  whepPreviewTranscode: z.boolean(),
   // — external publisher branch —
   publishUser: z.string().max(64, 'Max 64 characters').optional(),
   publishPass: z.string().max(200, 'Max 200 characters').optional(),
@@ -121,6 +123,7 @@ export const STREAM_FORM_DEFAULTS: StreamFormValues = {
   preset: 'veryfast',
   audioMode: 'copy',
   loop: true,
+  whepPreviewTranscode: false,
   publishUser: '',
   publishPass: '',
 };
@@ -146,6 +149,7 @@ export function streamToFormValues(stream: StreamDto): StreamFormValues {
     preset: (stream.preset as StreamFormValues['preset'] | null) ?? 'veryfast',
     audioMode: stream.audioMode,
     loop: stream.loop,
+    whepPreviewTranscode: stream.whepPreviewTranscode,
     publishUser: stream.publishUser ?? '',
     publishPass: '', // never echoed by the API — blank means "keep unset / unchanged"
   };
@@ -158,6 +162,7 @@ export function toCreateStreamInput(values: StreamFormOutput): CreateStreamInput
       sourceType: 'external',
       name: values.name,
       path: values.path,
+      whepPreviewTranscode: values.whepPreviewTranscode,
       ...(values.publishUser && values.publishPass
         ? { publishUser: values.publishUser, publishPass: values.publishPass }
         : {}),
@@ -171,6 +176,9 @@ export function toCreateStreamInput(values: StreamFormOutput): CreateStreamInput
     mode: values.mode,
     audioMode: values.audioMode,
     loop: values.loop,
+    // A transcoded file stream is already WebRTC-friendly — the server rejects
+    // the combination, so a stale toggle from copy mode is dropped here.
+    whepPreviewTranscode: values.mode === 'transcode' ? false : values.whepPreviewTranscode,
     // Encoding values are sent even in copy mode (server stores them; ffmpeg
     // ignores them) so switching to transcode later keeps the user's numbers.
     videoCodec: values.videoCodec,

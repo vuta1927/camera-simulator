@@ -54,6 +54,7 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
   process.env.MAX_CONCURRENT_TRANSCODES = String(options.maxConcurrentTranscodes ?? 10);
   process.env.TRANSCODE_LIMIT_POLICY = options.transcodeLimitPolicy ?? 'warn';
   process.env.POLL_INTERVAL_MS = String(options.pollIntervalMs ?? 75);
+  process.env.WHEP_PREVIEW_START_DELAY_MS = '50'; // keep preview-spawn waits fast in tests
 
   const { runMigrations } = await import('../../src/db/migrate');
   runMigrations();
@@ -83,6 +84,9 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
       const { stopAll, resetSpawnImplForTests } = await import('../../src/streams/ffmpeg-process-manager');
       await stopAll();
       resetSpawnImplForTests();
+      const previewManager = await import('../../src/streams/whep-preview-manager');
+      await previewManager.stopAll();
+      previewManager.resetSpawnImplForTests();
       await app.close();
       await mediamtx.close();
       const { sqlite } = await import('../../src/db/client');

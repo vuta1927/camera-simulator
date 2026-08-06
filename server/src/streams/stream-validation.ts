@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import { PRESET_VALUES } from '@shared/stream-types';
 import { AppError } from '../utils/http-errors';
+import { isPreviewPath, WHEP_PREVIEW_SUFFIX } from './whep-preview-path';
 
 /** MediaMTX path-name constraint, also enforced as the regex-safety guarantee for `publish-auth-sync`. */
 export const PATH_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
 const nameSchema = z.string().trim().min(1).max(120);
-const pathSchema = z.string().regex(PATH_RE, 'Path must match ^[a-zA-Z0-9_-]{1,64}$');
+const pathSchema = z
+  .string()
+  .regex(PATH_RE, 'Path must match ^[a-zA-Z0-9_-]{1,64}$')
+  // A stream named `cam1-preview` would collide with `cam1`'s WHEP preview publish.
+  .refine((p) => !isPreviewPath(p), `Path must not end with "${WHEP_PREVIEW_SUFFIX}" (reserved for WHEP preview streams)`);
 
 /**
  * `preset` was a free-form string (`z.string().min(1)`) reaching ffmpeg
@@ -34,12 +39,14 @@ const fileStreamSchema = z.object({
   audioMode: z.enum(['copy', 'aac', 'none']).default('copy'),
   audioBitrateKbps: z.number().int().positive().optional(),
   loop: z.boolean().default(true),
+  whepPreviewTranscode: z.boolean().default(false),
 });
 
 const externalStreamSchema = z.object({
   sourceType: z.literal('external'),
   name: nameSchema,
   path: pathSchema,
+  whepPreviewTranscode: z.boolean().default(false),
   publishUser: z.string().min(1).max(64).optional(),
   publishPass: z.string().min(1).max(200).optional(),
 });
@@ -53,6 +60,14 @@ export const createStreamSchema = streamUnion.superRefine((data, ctx) => {
       code: 'custom',
       message: 'publishUser and publishPass must be provided together',
       path: ['publishPass'],
+    });
+  }
+  // A transcoded file stream is already WebRTC-friendly — a second preview transcode is pure waste.
+  if (data.sourceType === 'file' && data.mode === 'transcode' && data.whepPreviewTranscode) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Preview transcode is only for copy-mode or external streams',
+      path: ['whepPreviewTranscode'],
     });
   }
 });
@@ -90,6 +105,7 @@ const filePatchSchema = z
     audioMode: z.enum(['copy', 'aac', 'none']).optional(),
     audioBitrateKbps: z.number().int().positive().optional(),
     loop: z.boolean().optional(),
+    whepPreviewTranscode: z.boolean().optional(),
   })
   .strict();
 
@@ -104,6 +120,7 @@ const externalPatchSchema = z
   .object({
     name: nameSchema.optional(),
     path: pathSchema.optional(),
+    whepPreviewTranscode: z.boolean().optional(),
     publishUser: z.string().min(1).max(64).nullable().optional(),
     publishPass: z.string().min(1).max(200).nullable().optional(),
   })

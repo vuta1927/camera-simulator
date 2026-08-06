@@ -54,6 +54,17 @@ The plan specified excluding auth'd paths from anonymous publish via a negative-
 
 The api/metrics `any` user's `ips` restriction is loopback-only (`127.0.0.1`/`::1`) in managed mode but **unrestricted** in unmanaged/Docker mode — the app itself calls the Control API from a different container IP there, and a loopback restriction would 401-lock it out of the very endpoint it needs to fix that restriction. `docker/mediamtx.yml` bootstraps with the same unrestricted shape so the very first boot-time call also succeeds.
 
+## WHEP preview transcode (post-MVP #1)
+
+Copy-mode sources with B-frames don't negotiate over WebRTC (browsers reject B-frames by design; encoder flags like `-bf 0` are inert under `-c:v copy`). Opt-in per stream (`whepPreviewTranscode`, file+copy and external only): `whep-preview-manager.ts` spawns a second ffmpeg that reads `rtsp://127.0.0.1/{path}` and re-publishes `rtsp://127.0.0.1/{path}-preview` as H.264 baseline / `-bf 0` / `yuv420p` / video-only (`whep-preview-args-builder.ts`, pure). The web WHEP player uses `whepPreviewPath ?? path`.
+
+Properties:
+- **Status isolation**: preview process state never feeds `deriveStatus` — a failing preview only logs stream events (`error` after 5 backoff retries), the primary stream stays RUNNING.
+- **Auth**: preview paths are appended to the **anonymous** allow-list (never the authed list — the preview publisher is the local unauthenticated ffmpeg). A stream with publish auth therefore has an unauthenticated preview path; consistent with the existing model where *read* access is unauthenticated for all paths.
+- **Lifecycle**: starts 2s after the primary (bounded backoff absorbs early exits), stops/deletes its path on stop/delete/patch, `stopAll()` wired into shutdown, PIDs in the kill registry (`taskkill /T` on Windows).
+- **CPU**: each preview counts toward `MAX_CONCURRENT_TRANSCODES` alongside primary transcodes.
+- Stream paths ending in `-preview` are rejected at create/patch (collision guard).
+
 ## Docker topology
 
 ```

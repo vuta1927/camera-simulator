@@ -63,7 +63,7 @@ interface StreamCardProps {
 export const StreamCard = memo(function StreamCard({ stream, liveThumb }: StreamCardProps): ReactElement {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const { whepUrl, fallbackUrl } = useWhepUrl(stream.path);
+  const { whepUrl, fallbackUrl } = useWhepUrl(stream.whepPreviewPath ?? stream.path);
   const isExternalWaiting = stream.sourceType === 'external' && stream.status === 'WAITING';
 
   return (

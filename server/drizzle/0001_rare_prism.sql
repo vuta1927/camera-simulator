@@ -1,0 +1,1 @@
+ALTER TABLE `streams` ADD `whep_preview_transcode` integer DEFAULT false NOT NULL;
