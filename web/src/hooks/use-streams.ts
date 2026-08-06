@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { CreateStreamInput, PatchStreamInput, StreamActionResult, StreamDto, StreamStatus } from '@shared/stream-types';
+import type { CreateStreamInput, PatchStreamInput, PatchStreamResult, StreamActionResult, StreamDto, StreamStatus } from '@shared/stream-types';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api-client';
 import type { RuntimeMap } from '@/hooks/use-sse-stream-state';
 
@@ -96,14 +96,25 @@ export function useCreateStream(): UseMutationResult<StreamDto, Error, CreateStr
   });
 }
 
-export function useUpdateStream(): UseMutationResult<StreamDto, Error, { id: string; input: PatchStreamInput }> {
+/**
+ * `PATCH /api/streams/:id` always resolves (never rejects) once the config
+ * itself was saved — a failed post-patch auto-restart (see H1) surfaces as
+ * `restartWarning` on the 200 response, not as a request error (R2). Shown
+ * here as a warning toast instead of the usual success toast; the dialog
+ * still closes normally either way since the save did succeed.
+ */
+export function useUpdateStream(): UseMutationResult<PatchStreamResult, Error, { id: string; input: PatchStreamInput }> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }) => apiPatch<StreamDto>(`/streams/${id}`, input),
-    onSuccess: (dto) => {
+    mutationFn: ({ id, input }) => apiPatch<PatchStreamResult>(`/streams/${id}`, input),
+    onSuccess: ({ stream, restartWarning }) => {
       void queryClient.invalidateQueries({ queryKey: ['streams'] });
       void queryClient.invalidateQueries({ queryKey: ['videos'] });
-      toast.success(`Saved ${dto.name}`);
+      if (restartWarning) {
+        toast.warning(`Saved ${stream.name}, but the automatic restart failed`, { description: restartWarning });
+      } else {
+        toast.success(`Saved ${stream.name}`);
+      }
     },
   });
 }

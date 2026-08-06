@@ -72,6 +72,15 @@ export function buildAuthInternalUsers(
     permissions: [{ action: 'api' }, { action: 'metrics' }, { action: 'pprof' }],
   };
 
+  // Two streams sharing the same publishUser (different passwords/paths) is
+  // never deduplicated or suffixed here, and doesn't need to be: live-tested
+  // against the pinned mediamtx v1.20.0 binary, `authInternalUsers` is not
+  // first-match-by-username — mediamtx checks every entry whose `user`
+  // matches and accepts the connection if *any* of them also matches the
+  // supplied password AND grants the requested path's permission. A publish
+  // with (dupUser, passB) to a path only the second dupUser entry grants
+  // succeeds even though an earlier entry has the same username with a
+  // different password.
   const perStreamUsers: AuthInternalUser[] = authedStreams.map((s) => ({
     user: s.publishUser,
     pass: s.publishPass,

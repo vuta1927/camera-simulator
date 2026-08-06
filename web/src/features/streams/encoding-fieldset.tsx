@@ -1,11 +1,10 @@
 import type { ReactElement } from 'react';
 import { Info } from 'lucide-react';
+import { PRESET_VALUES } from '@shared/stream-types';
 import { Input, InputWithSuffix } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/features/streams/stream-form-field';
 import type { StreamForm } from '@/features/streams/use-stream-form';
-
-const PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow'] as const;
 
 /**
  * Encoding fieldset (§5.4). In copy mode the whole fieldset is DIMMED — never
@@ -38,7 +37,7 @@ export function EncodingFieldset({ form, disabled }: { form: StreamForm; disable
           </FormField>
           <FormField label="Preset" htmlFor="f-preset">
             <Select id="f-preset" className="font-mono text-[13px]" {...register('preset')}>
-              {PRESETS.map((p) => (
+              {PRESET_VALUES.map((p) => (
                 <option key={p} value={p}>{p}</option>
               ))}
             </Select>

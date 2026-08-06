@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { StreamDto } from '@shared/stream-types';
@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api-client';
 import { slugifyPath } from '@/lib/slugify-path';
 import {
   STREAM_FORM_DEFAULTS,
-  streamFormSchema,
+  buildStreamFormSchema,
   streamToFormValues,
   type StreamFormOutput,
   type StreamFormValues,
@@ -18,10 +18,19 @@ export type StreamForm = UseFormReturn<StreamFormValues, unknown, StreamFormOutp
  * react-hook-form wiring for the create/edit stream dialog: zod resolver
  * (validate on blur, revalidate on change per §5.4), edit prefill, and
  * name→path slug sync that stops as soon as the user edits path directly.
+ *
+ * The schema is built per-`editStream` (not the shared default instance) so
+ * the auth-pair refine knows whether this edit's blank password field means
+ * "untouched" vs. "incomplete" — see `buildStreamFormSchema`'s doc (R3).
  */
 export function useStreamForm(editStream: StreamDto | null): StreamForm & { markPathTouched: () => void } {
+  const schema = useMemo(
+    () => buildStreamFormSchema({ hadPublishAuth: editStream?.hasPublishAuth ?? false, originalPublishUser: editStream?.publishUser ?? null }),
+    [editStream],
+  );
+
   const form = useForm<StreamFormValues, unknown, StreamFormOutput>({
-    resolver: zodResolver(streamFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: editStream ? streamToFormValues(editStream) : STREAM_FORM_DEFAULTS,
     mode: 'onBlur',
     reValidateMode: 'onChange',

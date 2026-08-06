@@ -8,6 +8,7 @@ import { logger } from '../utils/logger';
 import { killTree, registerChild, unregisterChild } from '../utils/process-kill';
 import { buildFfmpegArgs } from './ffmpeg-args-builder';
 import { handleExit } from './ffmpeg-exit-handler';
+import { buildFfmpegSpawnOptions } from './ffmpeg-spawn-options';
 import * as registry from './stream-runtime-registry';
 import { classifyStderrLine } from './stderr-classifier';
 
@@ -28,6 +29,8 @@ interface ManagedStream {
   restartTimer: NodeJS.Timeout | null;
   healthTimer: NodeJS.Timeout | null;
   stderrTail: string[];
+  /** Bumped by every `start()` call — lets an in-flight `spawnProcess` attempt detect it's been superseded (see M1 doc on `start()`). */
+  generation: number;
 }
 
 const managed = new Map<string, ManagedStream>();
@@ -59,7 +62,20 @@ export function getStderrTail(streamId: string): string[] {
   return managed.get(streamId)?.stderrTail ?? [];
 }
 
-/** Starts (or no-ops if already running) ffmpeg for a file-source stream. */
+/**
+ * Starts (or no-ops if already running) ffmpeg for a file-source stream.
+ *
+ * `generation` is bumped unconditionally on every call — including a
+ * stop()-then-immediate-start() where `isRunning` is still `false` because
+ * the *previous* attempt's `spawnProcess` is mid-`addPath` await with
+ * `entry.proc` not yet set. Without this, that old in-flight call sees
+ * `manualStop` already reset back to `false` by this new `start()` and
+ * spawns anyway, alongside the new attempt this call kicks off — two live
+ * ffmpeg processes for one stream (review finding M1, exercised by
+ * `restartStream`'s stop-then-start sequence). `spawnProcess` snapshots
+ * `entry.generation` before its first await and bails if it no longer
+ * matches after — i.e. a newer `start()` has since superseded it.
+ */
 export function start(stream: Stream, inputPath: string): void {
   if (isRunning(stream.id)) return;
 
@@ -72,10 +88,12 @@ export function start(stream: Stream, inputPath: string): void {
     restartTimer: null,
     healthTimer: null,
     stderrTail: [],
+    generation: 0,
   };
   entry.stream = stream;
   entry.inputPath = inputPath;
   entry.manualStop = false;
+  entry.generation += 1;
   if (entry.restartTimer) {
     clearTimeout(entry.restartTimer);
     entry.restartTimer = null;
@@ -96,6 +114,8 @@ export function start(stream: Stream, inputPath: string): void {
  * `addPath` is cheap to call redundantly (idempotent 400→confirm path).
  */
 async function spawnProcess(entry: ManagedStream): Promise<void> {
+  const myGeneration = entry.generation;
+
   try {
     await addPath(entry.stream.path, { source: 'publisher' });
   } catch (err) {
@@ -106,13 +126,17 @@ async function spawnProcess(entry: ManagedStream): Promise<void> {
   }
 
   // A stop()/restart could have raced this async registration — bail if so.
-  if (entry.manualStop) return;
+  // The generation check catches the narrower M1 race a manualStop check
+  // alone misses: an immediate start() after this attempt began resets
+  // manualStop back to false, but also bumps generation, so this now-stale
+  // attempt still correctly bails instead of double-spawning.
+  if (entry.manualStop || entry.generation !== myGeneration) return;
 
   const ffmpegPath = verifyBinaries().ffmpeg.path;
   const rtspUrl = `rtsp://127.0.0.1:${env.RTSP_PORT}/${entry.stream.path}`;
   const args = buildFfmpegArgs({ stream: entry.stream, inputPath: entry.inputPath, rtspUrl });
 
-  const proc = spawnImpl(ffmpegPath, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawnImpl(ffmpegPath, args, buildFfmpegSpawnOptions());
   entry.proc = proc;
   if (proc.pid) registerChild(proc.pid);
 
@@ -128,15 +152,25 @@ async function spawnProcess(entry: ManagedStream): Promise<void> {
     }
   });
 
+  // Both handlers are scoped to this specific `proc` closure but read/write
+  // the *shared* `entry` — guard with an identity check (`entry.proc ===
+  // proc`) before touching it. Without this, a slow kill (e.g. `stop()`'s
+  // bounded wait already gave up, or the OS took >5s to actually reap it)
+  // that finally fires its 'exit' *after* a newer `start()` has already
+  // installed a fresh `proc` on the same entry would null out the NEW
+  // process's tracking and schedule a bogus respawn on top of an already
+  // — running stream (review finding R1).
   proc.on('error', (err) => {
     log.error(`spawn error for ${entry.streamId}: ${String(err)}`);
     appendEvent(entry.streamId, 'error', `Failed to start ffmpeg: ${err.message}`);
+    if (entry.proc !== proc) return;
     entry.proc = null;
     handleExit(entry, null, err.message, () => void spawnProcess(entry));
   });
 
   proc.on('exit', (code) => {
     if (proc.pid) unregisterChild(proc.pid);
+    if (entry.proc !== proc) return;
     entry.proc = null;
     handleExit(entry, code, null, () => void spawnProcess(entry));
   });
@@ -180,4 +214,18 @@ export async function stop(streamId: string): Promise<void> {
 /** Stops every managed process — used on shutdown to guarantee zero orphans. */
 export async function stopAll(): Promise<void> {
   await Promise.all([...managed.keys()].map((id) => stop(id)));
+}
+
+/**
+ * Drops a stream's in-memory tracking entry entirely (unlike `stop()`, which
+ * only stops the process but keeps the entry for a future `start()`) — used
+ * on stream delete so the `managed` map doesn't grow forever across the
+ * app's lifetime (review finding M3). Caller must have already `stop()`ped
+ * the stream; a live `proc` is left untouched (never force-orphaned) rather
+ * than silently untracked.
+ */
+export function removeManaged(streamId: string): void {
+  const entry = managed.get(streamId);
+  if (entry?.proc) return;
+  managed.delete(streamId);
 }

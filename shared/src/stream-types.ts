@@ -18,6 +18,20 @@ export type AudioMode = 'copy' | 'aac' | 'none';
 /** Supported output video codecs when transcoding. */
 export type VideoCodec = 'h264' | 'h265';
 
+/** ffmpeg's own libx264/libx265 preset ladder — the only values the server's `preset` field accepts. */
+export const PRESET_VALUES = [
+  'ultrafast',
+  'superfast',
+  'veryfast',
+  'faster',
+  'fast',
+  'medium',
+  'slow',
+  'slower',
+  'veryslow',
+] as const;
+export type Preset = (typeof PRESET_VALUES)[number];
+
 /** Whether desired (persisted) state should be started or stopped. */
 export type DesiredState = 'running' | 'stopped';
 
@@ -84,8 +98,18 @@ export interface CreateStreamInput {
   publishPass?: string;
 }
 
-/** Payload accepted by `PATCH /api/streams/:id` — `sourceType` is immutable, never patchable. */
-export type PatchStreamInput = Partial<Omit<CreateStreamInput, 'sourceType'>>;
+/**
+ * Payload accepted by `PATCH /api/streams/:id` — `sourceType` is immutable,
+ * never patchable. Unlike `CreateStreamInput`, `publishUser`/`publishPass`
+ * also accept explicit `null` (both together) to clear existing publish
+ * auth on an external stream — omitting them entirely means "leave
+ * unchanged", which is why `CreateStreamInput`'s narrower `string`-only
+ * type doesn't fit here.
+ */
+export type PatchStreamInput = Partial<Omit<CreateStreamInput, 'sourceType' | 'publishUser' | 'publishPass'>> & {
+  publishUser?: string | null;
+  publishPass?: string | null;
+};
 
 /**
  * Lightweight, frequently-broadcast runtime view of a stream — used by SSE
@@ -108,4 +132,19 @@ export interface RuntimeDto {
 export interface StreamActionResult {
   stream: StreamDto;
   runtime: RuntimeDto;
+}
+
+/**
+ * Response shape for `PATCH /api/streams/:id`. Chosen contract (review
+ * finding R2): a patch that persists successfully always responds 200 with
+ * the updated `stream`, even when the automatic restart triggered for a
+ * running stream (see H1) fails afterward — the config change itself did
+ * succeed and returning an error status for it would be misleading (a
+ * retry wouldn't "fix" a save that already happened). `restartWarning` is
+ * non-null exactly when that restart step failed; the client surfaces it
+ * as a non-fatal warning rather than treating the whole PATCH as failed.
+ */
+export interface PatchStreamResult {
+  stream: StreamDto;
+  restartWarning: string | null;
 }

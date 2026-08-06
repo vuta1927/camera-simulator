@@ -108,3 +108,13 @@ export function stopPoller(): void {
     timer = null;
   }
 }
+
+/**
+ * Drops a deleted stream's throttle-timestamp entry — otherwise
+ * `lastExternalReregisterAttempt` (and `lastStatuses`) grow forever across
+ * the app's lifetime, one entry per stream ever created (review finding M3).
+ */
+export function removeStreamTracking(streamId: string): void {
+  lastExternalReregisterAttempt.delete(streamId);
+  lastStatuses.delete(streamId);
+}

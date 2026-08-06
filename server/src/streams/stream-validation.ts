@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PRESET_VALUES } from '@shared/stream-types';
 import { AppError } from '../utils/http-errors';
 
 /** MediaMTX path-name constraint, also enforced as the regex-safety guarantee for `publish-auth-sync`. */
@@ -6,6 +7,16 @@ export const PATH_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
 const nameSchema = z.string().trim().min(1).max(120);
 const pathSchema = z.string().regex(PATH_RE, 'Path must match ^[a-zA-Z0-9_-]{1,64}$');
+
+/**
+ * `preset` was a free-form string (`z.string().min(1)`) reaching ffmpeg
+ * argv directly — no shell injection risk (array `spawn`, never a shell),
+ * but any typo burned 5 crash-retry cycles into ERROR for a mistake Zod
+ * should catch at the API boundary (review finding M4). `PRESET_VALUES`
+ * lives in `@shared/stream-types` so the web form's `<select>` options stay
+ * in lockstep with what the server actually accepts.
+ */
+const presetSchema = z.enum(PRESET_VALUES);
 
 const fileStreamSchema = z.object({
   sourceType: z.literal('file'),
@@ -19,7 +30,7 @@ const fileStreamSchema = z.object({
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
   gop: z.number().int().positive().default(50),
-  preset: z.string().min(1).default('veryfast'),
+  preset: presetSchema.default('veryfast'),
   audioMode: z.enum(['copy', 'aac', 'none']).default('copy'),
   audioBitrateKbps: z.number().int().positive().optional(),
   loop: z.boolean().default(true),
@@ -46,8 +57,24 @@ export const createStreamSchema = streamUnion.superRefine((data, ctx) => {
   }
 });
 
-/** `PATCH /api/streams/:id` body validation — `sourceType` is immutable and intentionally absent here. */
-export const patchStreamSchema = z
+/**
+ * `PATCH /api/streams/:id` body validation, split by the *existing* row's
+ * `sourceType` (immutable — never itself patchable, never accepted here).
+ *
+ * A single flat schema previously accepted `publishUser`/`publishPass` on
+ * *any* patch regardless of source type: setting them on a file stream was
+ * silently accepted, `syncPublishAuth` then dropped that stream's path from
+ * the anonymous allow-list even though its ffmpeg process publishes with no
+ * credentials — next crash-restart 401-loops it straight to ERROR
+ * (review finding H2). File-stream patches now reject those fields outright
+ * (`.strict()` + no auth keys defined → Zod "unrecognized key" → 400).
+ *
+ * External-stream patches keep publish-auth optional but add a third state
+ * beyond "untouched" (both omitted) and "set" (both non-empty strings):
+ * explicit `null` on both clears existing auth — previously impossible
+ * without deleting and recreating the stream.
+ */
+const filePatchSchema = z
   .object({
     name: nameSchema.optional(),
     path: pathSchema.optional(),
@@ -59,17 +86,49 @@ export const patchStreamSchema = z
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),
     gop: z.number().int().positive().optional(),
-    preset: z.string().min(1).optional(),
+    preset: presetSchema.optional(),
     audioMode: z.enum(['copy', 'aac', 'none']).optional(),
     audioBitrateKbps: z.number().int().positive().optional(),
     loop: z.boolean().optional(),
-    publishUser: z.string().min(1).max(64).optional(),
-    publishPass: z.string().min(1).max(200).optional(),
   })
-  .refine((data) => (data.publishUser === undefined) === (data.publishPass === undefined), {
-    message: 'publishUser and publishPass must be provided together',
+  .strict();
+
+/** Untouched (both omitted), cleared (both `null`), or set together (both non-empty strings) — anything else is invalid. */
+function authFieldsConsistent(publishUser: string | null | undefined, publishPass: string | null | undefined): boolean {
+  if (publishUser === undefined && publishPass === undefined) return true;
+  if (publishUser === null && publishPass === null) return true;
+  return typeof publishUser === 'string' && publishUser.length > 0 && typeof publishPass === 'string' && publishPass.length > 0;
+}
+
+const externalPatchSchema = z
+  .object({
+    name: nameSchema.optional(),
+    path: pathSchema.optional(),
+    publishUser: z.string().min(1).max(64).nullable().optional(),
+    publishPass: z.string().min(1).max(200).nullable().optional(),
+  })
+  .strict()
+  .refine((data) => authFieldsConsistent(data.publishUser, data.publishPass), {
+    message: 'publishUser and publishPass must be provided together (both set, or both null to clear)',
     path: ['publishPass'],
   });
+
+export type FilePatchInput = z.infer<typeof filePatchSchema>;
+export type ExternalPatchInput = z.infer<typeof externalPatchSchema>;
+export type PatchInput = FilePatchInput | ExternalPatchInput;
+
+/**
+ * Two distinctly-typed parse functions (rather than one returning the union)
+ * so callers that already branched on `sourceType` get a properly narrowed
+ * return type back, with no cast needed at the call site.
+ */
+export function parseFilePatchInput(input: unknown): FilePatchInput {
+  return filePatchSchema.parse(input);
+}
+
+export function parseExternalPatchInput(input: unknown): ExternalPatchInput {
+  return externalPatchSchema.parse(input);
+}
 
 const COPY_COMPATIBLE_CODECS = new Set(['h264', 'hevc', 'h265']);
 

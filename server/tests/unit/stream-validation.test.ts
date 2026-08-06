@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/utils/http-errors';
-import { PATH_RE, assertCopyCompatible, createStreamSchema, patchStreamSchema } from '../../src/streams/stream-validation';
+import {
+  PATH_RE,
+  assertCopyCompatible,
+  createStreamSchema,
+  parseExternalPatchInput,
+  parseFilePatchInput,
+} from '../../src/streams/stream-validation';
 
 describe('PATH_RE', () => {
   it.each(['cam1', 'front-door', 'lobby_2', 'a', 'A1_-9'])('accepts %s', (value) => {
@@ -63,18 +69,52 @@ describe('createStreamSchema — external source', () => {
   });
 });
 
-describe('patchStreamSchema', () => {
+describe('parseFilePatchInput', () => {
   it('accepts an empty patch', () => {
-    expect(() => patchStreamSchema.parse({})).not.toThrow();
+    expect(() => parseFilePatchInput({})).not.toThrow();
+  });
+
+  it('accepts a known field like preset', () => {
+    expect(() => parseFilePatchInput({ preset: 'fast' })).not.toThrow();
+  });
+
+  it('rejects a non-enum preset value', () => {
+    expect(() => parseFilePatchInput({ preset: 'blazing-fast' })).toThrow();
+  });
+
+  it('rejects publishUser/publishPass — H2: auth fields must never reach a file stream', () => {
+    expect(() => parseFilePatchInput({ publishUser: 'u', publishPass: 'p' })).toThrow();
+    expect(() => parseFilePatchInput({ publishUser: 'u' })).toThrow();
+  });
+});
+
+describe('parseExternalPatchInput', () => {
+  it('accepts an empty patch (untouched auth)', () => {
+    expect(() => parseExternalPatchInput({})).not.toThrow();
   });
 
   it('rejects publishUser/publishPass supplied separately', () => {
-    expect(() => patchStreamSchema.parse({ publishUser: 'u' })).toThrow();
-    expect(() => patchStreamSchema.parse({ publishPass: 'p' })).toThrow();
+    expect(() => parseExternalPatchInput({ publishUser: 'u' })).toThrow();
+    expect(() => parseExternalPatchInput({ publishPass: 'p' })).toThrow();
   });
 
   it('accepts publishUser+publishPass together', () => {
-    expect(() => patchStreamSchema.parse({ publishUser: 'u', publishPass: 'p' })).not.toThrow();
+    expect(() => parseExternalPatchInput({ publishUser: 'u', publishPass: 'p' })).not.toThrow();
+  });
+
+  it('accepts both explicitly null — H2: explicit clear of existing auth', () => {
+    const parsed = parseExternalPatchInput({ publishUser: null, publishPass: null });
+    expect(parsed.publishUser).toBeNull();
+    expect(parsed.publishPass).toBeNull();
+  });
+
+  it('rejects one null and one set/omitted', () => {
+    expect(() => parseExternalPatchInput({ publishUser: null, publishPass: 'p' })).toThrow();
+    expect(() => parseExternalPatchInput({ publishUser: null })).toThrow();
+  });
+
+  it('rejects a mode/videoId field — external streams have no file-source fields', () => {
+    expect(() => parseExternalPatchInput({ mode: 'copy' })).toThrow();
   });
 });
 

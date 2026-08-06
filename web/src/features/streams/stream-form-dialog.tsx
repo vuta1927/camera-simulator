@@ -12,7 +12,7 @@ import { FormField } from '@/features/streams/stream-form-field';
 import { toCreateStreamInput, toPatchStreamInput } from '@/features/streams/stream-form-schema';
 import { applyServerErrorToForm, useStreamForm } from '@/features/streams/use-stream-form';
 import { VideoSourceFields } from '@/features/streams/video-source-fields';
-import { useCreateStream, useRestartStream, useUpdateStream, type StreamView } from '@/hooks/use-streams';
+import { useCreateStream, useUpdateStream, type StreamView } from '@/hooks/use-streams';
 
 const DESCRIPTIONS = {
   file: 'Serve a video file as a simulated RTSP camera.',
@@ -42,8 +42,6 @@ function StreamFormContent({ stream, requestClose, forceClose, onDirtyChange }: 
   const form = useStreamForm(stream);
   const create = useCreateStream();
   const update = useUpdateStream();
-  const restart = useRestartStream();
-  const restartAfterSaveRef = useRef(false);
 
   const isDirty = form.formState.isDirty;
   useEffect(() => {
@@ -57,11 +55,20 @@ function StreamFormContent({ stream, requestClose, forceClose, onDirtyChange }: 
   const isActive = stream !== null && ACTIVE_STATUSES.includes(stream.status);
   const saving = create.isPending || update.isPending;
 
+  // The server now fully stops → applies the patch → restarts on its own
+  // whenever `PATCH /api/streams/:id` targets a running/active stream (see
+  // stream-service.ts H1 fix) — a separate client-triggered restart call
+  // here would just double-restart it, so a plain Save is now sufficient
+  // for both active and inactive streams.
   const submit = form.handleSubmit(async (values) => {
     try {
       if (stream) {
-        await update.mutateAsync({ id: stream.id, input: toPatchStreamInput(values) });
-        if (restartAfterSaveRef.current) restart.mutate(stream);
+        // Only treat blank auth fields as an intentional clear if the user
+        // actually touched one of them this session — otherwise an
+        // unrelated edit (e.g. renaming) would silently wipe existing auth.
+        const authFieldsDirty = Boolean(form.formState.dirtyFields.publishUser || form.formState.dirtyFields.publishPass);
+        const allowClear = stream.hasPublishAuth && authFieldsDirty;
+        await update.mutateAsync({ id: stream.id, input: toPatchStreamInput(values, allowClear) });
       } else {
         await create.mutateAsync(toCreateStreamInput(values));
       }
@@ -76,13 +83,7 @@ function StreamFormContent({ stream, requestClose, forceClose, onDirtyChange }: 
   });
 
   return (
-    <form
-      onSubmit={(e) => {
-        restartAfterSaveRef.current = false;
-        void submit(e);
-      }}
-      noValidate
-    >
+    <form onSubmit={submit} noValidate>
       <DialogHeader>
         <DialogTitle>{stream ? `Edit ${stream.name}` : 'New stream'}</DialogTitle>
         <DialogDescription>{DESCRIPTIONS[sourceType]}</DialogDescription>
@@ -129,7 +130,7 @@ function StreamFormContent({ stream, requestClose, forceClose, onDirtyChange }: 
         {isActive ? (
           <p className="flex items-start gap-2 rounded-md border border-status-starting/30 bg-status-starting/10 p-3 text-[13px] text-status-starting" role="status">
             <TriangleAlert className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden />
-            This stream is currently active — changes only apply after a restart.
+            This stream is currently active — saving will stop and automatically restart it.
           </p>
         ) : null}
       </div>
@@ -138,18 +139,6 @@ function StreamFormContent({ stream, requestClose, forceClose, onDirtyChange }: 
         <Button variant="secondary" onClick={requestClose} disabled={saving}>
           Cancel
         </Button>
-        {isActive ? (
-          <Button
-            variant="secondary"
-            disabled={saving}
-            onClick={(e) => {
-              restartAfterSaveRef.current = true;
-              void submit(e);
-            }}
-          >
-            Save &amp; Restart
-          </Button>
-        ) : null}
         <Button type="submit" disabled={saving}>
           {saving ? 'Saving…' : stream ? 'Save' : 'Create stream'}
         </Button>
