@@ -1,9 +1,16 @@
 services:
   mediamtx:
-    image: bluenviron/mediamtx:1.20.0
+    # Config is baked into a thin derived image (docker/mediamtx.Dockerfile)
+    # rather than bind-mounted from the checkout: the Jenkins deploy runs
+    # compose from inside a Jenkins container against the HOST's Docker
+    # daemon, so a workspace-relative bind-mount source resolves on the
+    # host's filesystem where the workspace doesn't exist (dockerd then
+    # auto-creates the source as an empty directory and the mount fails).
+    # Editing docker/mediamtx.yml takes effect on the next `up -d --build`.
+    build:
+      context: ./docker
+      dockerfile: mediamtx.Dockerfile
     restart: unless-stopped
-    volumes:
-      - ./docker/mediamtx.yml:/mediamtx.yml:ro
     ports:
       # Host side only -- container always listens on its fixed internal
       # port (matching docker/mediamtx.yml, which is a static file, not

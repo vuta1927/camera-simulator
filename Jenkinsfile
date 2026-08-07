@@ -9,28 +9,6 @@ pipeline {
     stage('Checkout') {
       steps {
         checkout scm
-        // Self-heal a stale directory at this exact path: if
-        // docker/mediamtx.yml (a bind-mount SOURCE for the mediamtx
-        // service) was ever missing here during a prior `docker compose
-        // up`, Docker auto-creates missing bind-mount sources as empty
-        // directories (create_host_path) -- and since this workspace is
-        // deliberately never wiped (see bottom comment), that directory
-        // would otherwise persist forever, because a plain `checkout scm`
-        // doesn't force-replace a conflicting directory with the tracked
-        // file of the same name.
-        sh '''
-          set -e
-          echo "--- whoami/id ---"
-          whoami; id
-          if [ -d docker/mediamtx.yml ]; then
-            echo "docker/mediamtx.yml is a stale directory, not the tracked file -- repairing"
-            rm -rf docker/mediamtx.yml
-            git checkout -- docker/mediamtx.yml
-          fi
-          echo "--- post-checkout+self-heal state ---"
-          ls -la docker/
-          stat docker/mediamtx.yml
-        '''
       }
     }
 
@@ -43,6 +21,13 @@ pipeline {
       // is `main` by construction; if this job's SCM config ever changes to
       // build other branches too, reintroduce a guard using env.GIT_BRANCH
       // (set by the core Git plugin, e.g. 'origin/main') instead.
+      //
+      // IMPORTANT (Docker-outside-of-Docker): this Jenkins runs inside a
+      // container against the HOST's Docker daemon, so compose services
+      // must never bind-mount workspace paths -- the daemon resolves those
+      // on the host's filesystem, where the workspace doesn't exist.
+      // Everything is shipped via built images and named volumes instead
+      // (see docker-compose.yml / docker/mediamtx.Dockerfile).
       steps {
         // No registry push, no SSH: the Jenkins host IS the deploy target.
         // Never add -v here — it would delete the camera-simulator-data volume.
@@ -50,29 +35,16 @@ pipeline {
         // see .env.example) are resolved from a Jenkins "Secret file"
         // credential rather than a plaintext .env sitting in the workspace.
         // --env-file points compose straight at Jenkins' own temp copy of
-        // it (auto-deleted when this block exits); nothing is written to
-        // disk here beyond what Jenkins itself manages.
-        // Explicit `down` before `up`: without it, `up` may reuse an
-        // existing container object if compose sees no config change --
-        // including one that never finished starting (e.g. this repo's
-        // mediamtx.yml stale-directory failure), whose overlay2 mount
-        // structure was already corrupted by that earlier failed attempt
-        // and won't self-correct just because the host-side file got
-        // fixed (confirmed: identical overlay2 hash in the error both
-        // times). `down` has no `-v`, so camera-simulator-data is untouched.
+        // it (auto-deleted when this block exits).
+        // Explicit `down` before `up`: containers are always removed and
+        // recreated fresh rather than relying on compose's config-hash
+        // reuse decision, which once kept restarting a container whose
+        // mount structure was corrupted by an earlier failed create.
         withCredentials([file(credentialsId: 'camera-simulator-env', variable: 'ENV_FILE')]) {
-          sh 'echo "--- pre-down state ---"; ls -la docker/; stat docker/mediamtx.yml'
           sh 'docker compose --env-file "$ENV_FILE" down'
-          sh 'echo "--- post-down/pre-up state ---"; ls -la docker/; stat docker/mediamtx.yml'
           sh 'docker compose --env-file "$ENV_FILE" up -d --build'
         }
       }
     }
   }
-
-  // No post/cleanWs(): docker-compose.yml bind-mounts ./docker/mediamtx.yml
-  // into the mediamtx container. That bind source must keep existing in this
-  // workspace for as long as the container might restart (host reboot,
-  // dockerd restart, `restart: unless-stopped`) -- wiping the workspace
-  // between builds would break mediamtx on the next such restart.
 }

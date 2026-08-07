@@ -1,6 +1,9 @@
 # mediamtx config for the Docker Compose deployment (MEDIAMTX_MANAGED=0).
-# Mounted read-only at /mediamtx.yml inside the `mediamtx` service — see
-# docker-compose.yml. Differs from the native config written at runtime by
+# Baked into the mediamtx image at /mediamtx.yml via mediamtx.Dockerfile
+# (NOT bind-mounted — the CI deploy runs compose from inside a Jenkins
+# container against the host's Docker daemon, where workspace bind-mount
+# paths don't resolve). Edits here take effect on the next
+# `docker compose up -d --build`. Differs from the native config written at runtime by
 # `server/src/mediamtx/config-generator.ts` in two ways, both required by
 # running mediamtx in its own container rather than as a supervised child
 # process of the app:
