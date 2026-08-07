@@ -11,8 +11,8 @@
 ## Overview
 
 - Priority: P1
-- Status: Complete (implementation + code review done; manual Jenkins job setup + real-server testing pending)
-- Add `Jenkinsfile` at repo root. CI (checkout, lint, test) runs in an ephemeral `node:24-slim` container on every branch/PR. CD (`docker compose up -d --build`) runs directly on the Jenkins host, gated to `branch == 'main'` only. No registry push, no SSH — Jenkins host IS the deploy target.
+- Status: Complete (running for real on the Jenkins server; Deploy confirmed executing after the `branch` guard fix)
+- **Descoped after the original design**: user explicitly asked to drop the CI (lint/test) stage entirely for simplicity, after it had already been made to work. Current `Jenkinsfile` is Checkout → Deploy only — `docker compose --env-file "$ENV_FILE" up -d --build` on every build of this job (job is permanently pointed at `main`, no branch gating needed). No registry push, no SSH — Jenkins host IS the deploy target. Trade-off accepted explicitly by the user: no automated lint/test gate before deploy anymore; a broken commit reaches production directly. The original CI-stage implementation (ephemeral `node:24-slim` container, ffmpeg-static workaround, vitest concurrency tuning) is preserved below as history — it worked, it just isn't wired into this Jenkinsfile anymore.
 
 ## Key Insights
 
@@ -22,14 +22,26 @@
 - Deploy stage needs `branch 'main'` condition, which requires the Jenkins job to be a **Multibranch Pipeline** (branch discovery); a plain single-branch Pipeline job would need `env.BRANCH_NAME` checks instead — Multibranch is simpler and matches "CI on every branch, CD only on main." **Materialized**: the actual job created is a plain `Pipeline` job (not Multibranch), permanently pointed at `main`. `env.BRANCH_NAME` was never set, so `when { branch 'main' }` silently evaluated false on every run — pipeline reported `SUCCESS`, but Deploy always showed "skipped due to when conditional" and no containers were ever created. Fixed by removing the `when` guard entirely (this job only ever builds `main`, so it's redundant); documented in the Jenkinsfile that a `env.GIT_BRANCH`-based guard would be needed if this job's SCM config ever changes to build other branches too. "CI on every branch" was never actually achieved — this job only builds `main`, no automatic lint/test on feature branches/PRs currently.
 - `cleanWs()` after build is now safe (Phase 01 moved data off the workspace into a named Docker volume) — safe to clean workspace post-build to avoid disk bloat across repeated CI runs.
 
-## Requirements
+## Requirements (current)
 
-- Functional: every branch/PR push runs `npm ci`, `npm run lint`, `npm test`; pipeline fails the build if any fail.
-- Functional: only `main` branch additionally runs `docker compose up -d --build` on the host after CI passes.
+- Functional: every build of this job runs `docker compose --env-file "$ENV_FILE" up -d --build` on the host. No test/lint gate (explicitly descoped).
 - Non-functional: no registry credentials, no SSH credentials required — deploy stage runs local shell commands only.
 - Non-functional: pipeline must not run `docker compose down -v` anywhere (would delete the Phase 01 named volume).
+- Non-functional: `.env` for `docker-compose.yml`'s `${VAR}` substitution comes from a Jenkins Secret file credential, never committed or left as a plaintext file in the workspace.
 
-## Architecture
+## Architecture (current)
+
+```
+Jenkins Pipeline job (permanently pointed at main, triggers on push/poll)
+  ├─ Stage: Checkout   (host, git checkout via scm)
+  └─ Stage: Deploy     (host shell, NOT containerized)
+       withCredentials([file(credentialsId: 'camera-simulator-env', ...)])
+       docker compose --env-file "$ENV_FILE" up -d --build
+```
+
+No test/lint gate — removed per explicit user request. `docker compose up --build` still runs the Dockerfile's own `npm ci` internally (protected by the Dockerfile-level ffmpeg-static fix, see Risk Assessment).
+
+### Architecture (original, before descoping — kept for history)
 
 ```
 Push to any branch/PR
@@ -48,90 +60,44 @@ Push to any branch/PR
 
 ## Implementation Steps
 
-1. Create `Jenkinsfile` at repo root (final version, post-code-review — see actual file for source of truth):
-   ```groovy
-   pipeline {
-     agent any
+Current `Jenkinsfile` (repo root) is the source of truth — Checkout → Deploy, see actual file for the exact, current content. Summary: `withCredentials([file(credentialsId: 'camera-simulator-env', variable: 'ENV_FILE')])` wraps `sh 'docker compose --env-file "$ENV_FILE" up -d --build'`. No `when` guard (plain Pipeline job, not Multibranch — see Key Insights). No `cleanWs()` (would break `docker/mediamtx.yml`'s bind mount on container restart).
 
-     options {
-       disableConcurrentBuilds()
-     }
+The original Install & Test stage (ephemeral `node:24-slim` container, `-u root`, ffmpeg-static curl pre-seed, `FFMPEG_BIN` override, `retry(2)`, vitest `maxWorkers`/`hookTimeout` tuning in `server/vitest.config.mts`) was implemented, debugged through 3 real CI failures, and confirmed working — then removed per explicit user request to simplify to build+deploy only. `server/vitest.config.mts`'s CI-specific tuning was left in place (harmless, inert without a CI stage exercising it) rather than reverted — cheap to keep, zero cost while unused, avoids re-deriving it if a CI stage ever comes back.
 
-     stages {
-       stage('Checkout') {
-         steps {
-           checkout scm
-         }
-       }
-
-       stage('Install & Test') {
-         steps {
-           script {
-             // '-u root': .inside() otherwise runs as the Jenkins agent's host
-             // UID (to match workspace file ownership), which can't apt-get.
-             docker.image('node:24-slim').inside('-u root') {
-               sh '''
-                 set -e
-                 apt-get update
-                 apt-get install -y --no-install-recommends python3 make g++ ca-certificates
-                 npm ci
-                 npm run lint
-                 npm test
-               '''
-             }
-           }
-         }
-       }
-
-       stage('Deploy') {
-         when {
-           branch 'main'
-         }
-         steps {
-           sh 'docker compose up -d --build'
-         }
-       }
-     }
-
-     // No post/cleanWs(): would delete the workspace copy of docker/mediamtx.yml
-     // that docker-compose.yml bind-mounts into the mediamtx container, breaking
-     // it on any future restart not preceded by a fresh Jenkins build.
-   }
-   ```
-   Code review caught 2 bugs in the first draft (fixed above): `.inside()` without `-u root` fails `apt-get` with permission denied (Docker Pipeline plugin runs the container as the host UID by default); `cleanWs()` would eventually break the `mediamtx` container's config bind mount.
-2. Verify Jenkins plugins installed: **Docker Pipeline** (for `docker.image().inside`), git/multibranch plugins (standard). `Workspace Cleanup` no longer needed — `cleanWs()` was removed. If `Docker Pipeline` is missing, install via Jenkins → Manage Plugins before first run.
-3. **Manual Jenkins UI setup** (outside repo, cannot be automated from code):
-   - Jenkins → New Item → Multibranch Pipeline → point Branch Source at this repo's git URL (+ credentials if private)
-   - Build Configuration → "by Jenkinsfile", script path `Jenkinsfile` (default)
-   - Save → Jenkins scans branches, auto-creates a sub-job per branch
-4. Push a test branch (non-main) → confirm CI stage runs lint+test, Deploy stage is skipped (branch condition).
-5. Merge/push to `main` → confirm CI passes, then Deploy stage runs `docker compose up -d --build`, `app` container restarts with new image, `mediamtx` container untouched (unless its config also changed).
-6. Confirm data survives: check `data/app.db` equivalent inside the named volume (from Phase 01) is unchanged after the deploy.
+Jenkins-side manual setup (outside repo, cannot be automated from code):
+1. Job type: plain **Pipeline** (not Multibranch — matches the actual job the user created), SCM pointed at this repo's `main` branch, script path `Jenkinsfile`.
+2. Manage Jenkins → Credentials → Add Credentials → Kind "Secret file" → upload the real `.env` → ID `camera-simulator-env`. Needs the Credentials Binding plugin (bundled by default in most Jenkins installs).
+3. No Docker Pipeline plugin needed anymore (only required for the now-removed `.inside()` CI stage).
 
 ## Todo List
 
-- [x] Create `Jenkinsfile` at repo root (created + code-reviewed, 2 bugs fixed: `-u root` for apt-get, removed `cleanWs()` to preserve docker/mediamtx.yml)
-- [ ] Confirm Docker Pipeline plugin present on Jenkins server (required for `docker.image().inside`; Workspace Cleanup not needed — `cleanWs()` was removed)
-- [ ] Manually create Multibranch Pipeline job in Jenkins UI pointing at this repo (manual Jenkins UI work, outside repo scope)
-- [ ] Test: push non-main branch → CI runs, no deploy (pending real Jenkins server setup)
-- [ ] Test: push `main` → CI runs, deploy runs, app container restarts successfully (pending real Jenkins server setup)
-- [ ] Confirm named volume data intact post-deploy (pending real Jenkins server setup)
+- [x] Create `Jenkinsfile` at repo root, CI+CD version (created + code-reviewed, 2 bugs fixed: `-u root` for apt-get, removed `cleanWs()` to preserve docker/mediamtx.yml)
+- [x] Jenkins job created (plain Pipeline, not Multibranch) and pointed at this repo/`main`
+- [x] Debug real CI failures through to a working, tested pipeline (ffmpeg-static timeout, vitest concurrency) — see Risk Assessment for the full history
+- [x] Fix `Stage "Deploy" skipped due to when conditional` (plain Pipeline job never sets `env.BRANCH_NAME` — removed the `when` guard)
+- [x] **Descoped**: removed the Install & Test stage entirely per explicit user request — `Jenkinsfile` is now Checkout → Deploy only
+- [x] Applied the same ffmpeg-static curl pre-seed fix to `Dockerfile` proactively (since `docker compose up --build` still runs `npm ci` internally, with no CI-stage workaround left to have already caught it)
+- [ ] Confirm `camera-simulator-env` Secret file credential is created in Jenkins (Credentials Binding plugin — required for the Deploy stage's `withCredentials`)
+- [ ] Test: real deploy run creates/recreates `app` + `mediamtx` containers, `docker compose ps` shows them running
+- [ ] Confirm named volume data intact post-deploy
 
-## Success Criteria
+## Success Criteria (current)
 
-- `Jenkinsfile` exists at repo root, valid declarative syntax (Jenkins "Replay"/lint validates it).
-- Non-`main` branch push → Jenkins job shows Checkout + Install & Test stages green, Deploy stage skipped/not present.
-- `main` branch push → all stages green, `docker compose ps` on host shows `app` container recently recreated.
-- Failing test/lint on any branch blocks the pipeline (non-zero exit fails the stage).
+- `Jenkinsfile` exists at repo root, valid declarative syntax.
+- Every build of the Jenkins job runs Checkout → Deploy, both stages green.
+- `docker compose ps` on the host shows `app` (and `mediamtx`) recently (re)created after a build.
+- No test/lint gate — a broken commit will reach deploy; this is the accepted trade-off of the descope, not a bug.
 
 ## Risk Assessment
 
-- **Docker Pipeline plugin missing** → `docker.image().inside` step fails immediately. Mitigate: verify plugin presence as step 2 before relying on the Jenkinsfile.
-- **`npm ci` needs network access in container** for `ffmpeg-static`'s postinstall (downloads a ~28MB binary from GitHub releases, hardcoded 30s timeout, no retry) — **materialized on first real CI run**, and recurred 2 more times across iterated fixes. Root-cause evolution:
+- ~~**Docker Pipeline plugin missing**~~ — moot, no longer used (the `.inside()` CI stage was removed).
+- **`npm ci` needs network access** for `ffmpeg-static`'s postinstall (downloads a ~28MB binary from GitHub releases, hardcoded 30s timeout, no retry). This first materialized in the now-removed CI stage (history below), then reappeared as a live risk in the **Dockerfile**: `docker compose up --build` (Deploy stage) still runs `npm ci` internally, twice (`deps` and `prod-deps` stages), with no exposure to the CI-stage fix since that fix lived only in the Jenkinsfile. **Addressed proactively** (before ever actually failing there): added a dedicated `ffmpeg-fetch` build stage to `Dockerfile` using the same `curl --retry 5 --max-time 180` pre-fetch, `COPY --from=ffmpeg-fetch` + `ENV FFMPEG_BIN=...` in `deps`, `prod-deps`, AND the final `runtime` stage (the binary must be present and `FFMPEG_BIN` set at actual app runtime too, not just during the build, or `require('ffmpeg-static')` would resolve to a file that was never downloaded). Also deduplicates what was previously two independent downloads per image build down to one. **Not verified with a real `docker build`** — Docker daemon wasn't available locally this session; validate on the next real Jenkins deploy run.
+
+  CI-stage root-cause history (for reference — stage no longer exists):
   1. First failure: timed out at exactly 30007ms. Root-caused via a direct `curl -v -L` reproduction on the Jenkins host (ruled out firewall/proxy — confirmed no proxy, GitHub reachable): the redirect target `release-assets.githubusercontent.com` downloads fine in isolation but at only ~1.5MB/s (~19s for the file alone, no headroom left in the 30s budget).
   2. Attempted fix: mount `/root/.cache` (ffmpeg-static's own `FileCache`) + `/root/.npm` as named Docker volumes so the binary is fetched once and reused. **Did not work** — timed out again on the next 2 runs (retry(2) exhausted both attempts). Root cause of the non-fix: `FileCache` only ever gets populated by a *successful* completed response; the download has never once succeeded inside an actual `npm ci` (competing for bandwidth with the rest of npm ci's traffic, unlike the isolated curl test), so the cache stayed permanently empty.
   3. Actual fix: stopped relying on `ffmpeg-static`'s own downloader entirely. Pre-fetch the binary with `curl --retry 5 --retry-delay 5 --max-time 180` (far more patient than the package's hardcoded 30s/no-retry) directly into the persisted `/root/.cache` volume, then set `FFMPEG_BIN=/root/.cache/ffmpeg-static-bin/ffmpeg` — confirmed via reading `ffmpeg-static`'s `install.js` (skips its download if a file already exists at the `FFMPEG_BIN`-pointed path) and `index.js` (resolves `require('ffmpeg-static')` to `FFMPEG_BIN` whenever set — verified live locally), and confirmed the app's own fixture generator (`server/tests/fixtures/generate-fixture-video.mjs`) imports `ffmpeg-static` directly, so this override reaches it correctly. `retry(2)` kept around `npm ci` as a backstop for unrelated npm registry flakiness. `ffprobe-static` is unaffected throughout — it vendors its binary, no network download.
-  4. **Not yet addressed**: the Dockerfile's own `npm ci` (triggered by the Deploy stage's `docker compose up --build`) pulls the same `ffmpeg-static` dependency through a completely separate install, with no exposure to this fix — same risk, just not yet observed because Deploy has never been reached in a Jenkins run so far. Revisit if/when Deploy stage actually fails on this.
+  4. (Superseded by the Dockerfile fix above.) This item originally flagged the Dockerfile's own `npm ci` as an unaddressed exposure to the same risk — now fixed directly in `Dockerfile`, see above.
 - **Concurrent builds on `main`** could race two `docker compose up --build` calls — mitigated by `disableConcurrentBuilds()`.
 - **No automatic rollback** if `docker compose up --build` succeeds building but the new `app` container crash-loops — out of scope (YAGNI); manual `docker compose logs app` + revert commit + re-push is the fallback for now.
 
