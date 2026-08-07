@@ -65,9 +65,14 @@ pipeline {
     }
 
     stage('Deploy') {
-      when {
-        branch 'main'
-      }
+      // No `when { branch 'main' }` guard: this is a plain Pipeline job
+      // (not Multibranch), permanently pointed at `main` via its own SCM
+      // config -- env.BRANCH_NAME is never set outside Multibranch/GitHub
+      // Organization jobs, so that guard always evaluated false here and
+      // silently skipped every deploy. Every build through this job already
+      // is `main` by construction; if this job's SCM config ever changes to
+      // build other branches too, reintroduce a guard using env.GIT_BRANCH
+      // (set by the core Git plugin, e.g. 'origin/main') instead.
       steps {
         // No registry push, no SSH: the Jenkins host IS the deploy target.
         // Never add -v here — it would delete the camera-simulator-data volume.
