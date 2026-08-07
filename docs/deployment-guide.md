@@ -48,7 +48,33 @@ The Control API (9997) is **not** published to the host — it's only reachable 
 
 Open http://localhost:3000. RTSP/WHEP URLs shown in the UI use `PUBLIC_HOST=localhost` (set in `docker-compose.yml`) since MediaMTX's ports are published directly to the host.
 
-Data persists in `./data` on the host, bind-mounted into `app` as `/app/data` (DB, uploaded videos). MediaMTX itself is stateless — its config keeps `paths: {}`, so the `app` container re-registers every stream's path from the DB on every boot / MediaMTX restart.
+Data persists in the named Docker volume `camera-simulator-data`, mounted into `app` as `/app/data` (DB, uploaded videos). A named volume (not a bind mount) is used so data survives regardless of which directory `docker-compose.yml` is checked out into (e.g. a CI/CD workspace that gets rebuilt) — never run `docker compose down -v`, it deletes the volume. MediaMTX itself is stateless — its config keeps `paths: {}`, so the `app` container re-registers every stream's path from the DB on every boot / MediaMTX restart.
+
+#### Backup / restore
+
+```bash
+# Backup
+docker run --rm -v camera-simulator-data:/data -v "$(pwd)":/backup alpine \
+  tar czf /backup/camera-simulator-data-backup.tar.gz -C / data
+
+# Restore (into a fresh/empty volume)
+docker run --rm -v camera-simulator-data:/data -v "$(pwd)":/backup alpine \
+  sh -c "cd / && tar xzf /backup/camera-simulator-data-backup.tar.gz"
+```
+
+#### Migrating from an older bind-mount deployment
+
+If this server previously ran with the old `./data:/app/data` bind mount (pre named-volume), migrate its contents into the volume once, before the first `docker compose up -d --build` with the current compose file:
+
+```bash
+docker compose down          # stop app; mediamtx is stateless, unaffected
+docker volume create camera-simulator-data
+docker run --rm -v "$(pwd)/data":/from -v camera-simulator-data:/to alpine \
+  sh -c "cp -a /from/. /to/"
+docker compose up -d --build
+```
+
+Verify: `docker run --rm -v camera-simulator-data:/data alpine ls -la /data` should list `app.db`, `uploads/`, etc.
 
 ### Stop
 ```bash
@@ -78,7 +104,7 @@ docker compose up -d --build
 | `MEDIAMTX_MANAGED` | `1` | `1` (this process spawns mediamtx) | `0` (compose owns the mediamtx container) |
 | `MEDIAMTX_API_URL` | _(unset)_ | unused | `http://mediamtx:9997` (compose) |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | _(auto)_ | override bundled binaries | override bundled binaries |
-| `DATA_DIR` | `./data` | ✓ | `/app/data` (bind-mounted) |
+| `DATA_DIR` | `./data` | ✓ | `/app/data` (named volume `camera-simulator-data`) |
 | `MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | ✓ | ✓ |
 | `MAX_CONCURRENT_TRANSCODES` | `4` | ✓ | ✓ |
 | `TRANSCODE_LIMIT_POLICY` | `warn` | `warn` proceeds past the limit + logs a warn event; `reject` returns 409 | same |

@@ -1,6 +1,6 @@
 # Project Roadmap — RTSP Camera Simulator
 
-**Status:** MVP + Post-MVP backlog complete | **Date:** 2026-08-06 | **Tests:** 204 green (190 server + 14 web) | **Next Steps:** Future Enhancements (opt-in)
+**Status:** MVP + Post-MVP backlog complete | Jenkinsfile added for CI/CD, manual Jenkins job setup still pending (2026-08-07) | **Date:** 2026-08-06 | **Tests:** 204 green (190 server + 14 web) | **Next Steps:** Future Enhancements (opt-in)
 
 ---
 

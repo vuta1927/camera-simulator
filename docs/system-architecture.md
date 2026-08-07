@@ -88,7 +88,7 @@ Opt-in per file stream (`runOnDemand`, external streams rejected — already laz
 │                     │ http://mediamtx:9997      │
 │  app (this image)   │                          │
 │    port → host: 3000                            │
-│    volume: ./data:/app/data                     │
+│    volume: camera-simulator-data:/app/data     │
 └──────────────────────────────────────────────┘
 ```
 

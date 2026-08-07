@@ -29,4 +29,11 @@ services:
     ports:
       - '3000:3000'
     volumes:
-      - ./data:/app/data
+      - camera-simulator-data:/app/data
+
+volumes:
+  # Named volume (not a bind mount): decouples persisted data (SQLite DB,
+  # uploaded videos) from wherever this compose file happens to be checked
+  # out — safe across CI workspace rebuilds/cleanup. Never run
+  # `docker compose down -v`, it deletes this volume.
+  camera-simulator-data:
