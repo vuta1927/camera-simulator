@@ -46,7 +46,16 @@ pipeline {
         // --env-file points compose straight at Jenkins' own temp copy of
         // it (auto-deleted when this block exits); nothing is written to
         // disk here beyond what Jenkins itself manages.
+        // Explicit `down` before `up`: without it, `up` may reuse an
+        // existing container object if compose sees no config change --
+        // including one that never finished starting (e.g. this repo's
+        // mediamtx.yml stale-directory failure), whose overlay2 mount
+        // structure was already corrupted by that earlier failed attempt
+        // and won't self-correct just because the host-side file got
+        // fixed (confirmed: identical overlay2 hash in the error both
+        // times). `down` has no `-v`, so camera-simulator-data is untouched.
         withCredentials([file(credentialsId: 'camera-simulator-env', variable: 'ENV_FILE')]) {
+          sh 'docker compose --env-file "$ENV_FILE" down'
           sh 'docker compose --env-file "$ENV_FILE" up -d --build'
         }
       }
