@@ -17,15 +17,24 @@ pipeline {
         script {
           // '-u root': .inside() otherwise runs as the Jenkins agent's host
           // UID (to match workspace file ownership), which can't apt-get.
-          docker.image('node:24-slim').inside('-u root') {
-            sh '''
-              set -e
-              apt-get update
-              apt-get install -y --no-install-recommends python3 make g++ ca-certificates
-              npm ci
-              npm run lint
-              npm test
-            '''
+          // Named volumes for npm's cache + ffmpeg-static's download cache
+          // (~/.cache) persist across builds on this host -- ffmpeg-static's
+          // postinstall fetches a ~28MB binary from GitHub with a hardcoded
+          // 30s timeout and no retry; measured throughput here is only
+          // ~1.5MB/s (~19s for the file alone, no headroom once it's
+          // competing with the rest of npm ci's traffic), so without a
+          // cache this occasionally times out. Caching means it's only
+          // ever fetched once.
+          docker.image('node:24-slim').inside(
+            '-u root -v camera-simulator-ci-npm-cache:/root/.npm -v camera-simulator-ci-download-cache:/root/.cache'
+          ) {
+            sh 'apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates'
+            // Backstop for a cold cache / first run.
+            retry(2) {
+              sh 'npm ci'
+            }
+            sh 'npm run lint'
+            sh 'npm test'
           }
         }
       }
