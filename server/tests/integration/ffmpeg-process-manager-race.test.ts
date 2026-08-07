@@ -21,6 +21,7 @@ import { createFakeFfmpegSpawn } from '../helpers/fake-ffmpeg-spawn';
 let addPathResolvers: Array<() => void> = [];
 vi.mock('../../src/mediamtx/control-api-client', () => ({
   addPath: vi.fn(() => new Promise<void>((resolve) => addPathResolvers.push(resolve))),
+  resolveMediamtxAddress: vi.fn(() => Promise.resolve('127.0.0.1')),
 }));
 
 function makeStream(overrides: Partial<Stream> = {}): Stream {
