@@ -17,24 +17,48 @@ pipeline {
         script {
           // '-u root': .inside() otherwise runs as the Jenkins agent's host
           // UID (to match workspace file ownership), which can't apt-get.
-          // Named volumes for npm's cache + ffmpeg-static's download cache
-          // (~/.cache) persist across builds on this host -- ffmpeg-static's
-          // postinstall fetches a ~28MB binary from GitHub with a hardcoded
-          // 30s timeout and no retry; measured throughput here is only
-          // ~1.5MB/s (~19s for the file alone, no headroom once it's
-          // competing with the rest of npm ci's traffic), so without a
-          // cache this occasionally times out. Caching means it's only
-          // ever fetched once.
+          // Named volumes persist npm's own package cache and our own
+          // pre-seeded ffmpeg binary cache (see below) across builds.
           docker.image('node:24-slim').inside(
             '-u root -v camera-simulator-ci-npm-cache:/root/.npm -v camera-simulator-ci-download-cache:/root/.cache'
           ) {
-            sh 'apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates'
-            // Backstop for a cold cache / first run.
-            retry(2) {
-              sh 'npm ci'
+            sh 'apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates curl gzip'
+            // ffmpeg-static's own postinstall downloader has a hardcoded
+            // 30s timeout with no retry, and consistently loses that race
+            // under this host's real npm-ci-time load (confirmed across 3
+            // separate CI runs -- an isolated `curl` with no competing
+            // traffic succeeds in ~19s, but it never once completed inside
+            // the actual npm ci, so ffmpeg-static's own internal cache was
+            // never populated either). Fetch it ourselves with curl's own
+            // generous retry/timeout into the persisted cache volume, then
+            // point FFMPEG_BIN at it -- ffmpeg-static's installer skips its
+            // download entirely once a file already exists at that path
+            // (see node_modules/ffmpeg-static/install.js).
+            // NB: release tag is pinned to match ffmpeg-static's pinned
+            // version (5.3.0 -> b6.1.1) -- bump alongside any
+            // ffmpeg-static upgrade in package.json.
+            sh '''
+              set -e
+              FFMPEG_BIN_PATH=/root/.cache/ffmpeg-static-bin/ffmpeg
+              mkdir -p "$(dirname "$FFMPEG_BIN_PATH")"
+              if [ ! -x "$FFMPEG_BIN_PATH" ]; then
+                echo "Seeding ffmpeg-static binary cache (one-time)..."
+                curl -fL --retry 5 --retry-delay 5 --max-time 180 \
+                  -o /tmp/ffmpeg.gz \
+                  https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz
+                gunzip -c /tmp/ffmpeg.gz > "$FFMPEG_BIN_PATH"
+                rm -f /tmp/ffmpeg.gz
+                chmod +x "$FFMPEG_BIN_PATH"
+              fi
+            '''
+            withEnv(['FFMPEG_BIN=/root/.cache/ffmpeg-static-bin/ffmpeg']) {
+              // Backstop for generic npm registry flakiness.
+              retry(2) {
+                sh 'npm ci'
+              }
+              sh 'npm run lint'
+              sh 'npm test'
             }
-            sh 'npm run lint'
-            sh 'npm test'
           }
         }
       }
