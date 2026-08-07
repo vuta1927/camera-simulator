@@ -91,26 +91,29 @@ docker compose up -d --build
 
 ## Environment variables
 
+`docker-compose.yml` reads `${VAR}` placeholders from a `.env` file at the repo root (Docker Compose auto-loads it — same file `npm start`/native mode reads, copy `.env.example` → `.env`). No `.env` present → the defaults below apply, identical to earlier hardcoded behavior.
+
 | Var | Default | Native | Docker |
 |---|---|---|---|
-| `PORT` | `3000` | ✓ | ✓ (mapped to host 3000) |
-| `HOST` | `0.0.0.0` | ✓ | ✓ |
-| `PUBLIC_HOST` | `127.0.0.1` | ✓ | set to `localhost` in compose |
-| `NODE_ENV` | `development` | set `production` for `npm start` | `production` (set in compose) |
-| `RTSP_PORT` | `8554` | ✓ | ✓ |
-| `MEDIAMTX_API_PORT` | `9997` | ✓ | ✓ (internal only) |
-| `WEBRTC_PORT` | `8889` | ✓ | ✓ |
+| `PORT` | `3000` | ✓ | host-side publish only (`${PORT}:3000`) — container always listens on 3000 internally |
+| `HOST` | `0.0.0.0` | ✓ | ✓ (via `.env`) |
+| `PUBLIC_HOST` | `127.0.0.1` | ✓ | via `.env`, but Docker's own fallback is `localhost` (not `127.0.0.1`) when unset/empty — required for WebRTC preview on Docker Desktop |
+| `NODE_ENV` | `development` | set `production` for `npm start` | always `production`, hardcoded in compose — never sourced from `.env`, so a native-oriented `.env` can't accidentally downgrade a Docker deployment |
+| `RTSP_PORT` | `8554` | ✓ | ✓ (via `.env`, host-side publish; container internal port is fixed 8554, matching `docker/mediamtx.yml`) |
+| `MEDIAMTX_API_PORT` | `9997` | ✓ | not configurable — hardcoded, internal-only (never published to host); changing it would also require templating `docker/mediamtx.yml`'s `apiAddress`, not done |
+| `WEBRTC_PORT` | `8889` | ✓ | ✓ (via `.env`, host-side publish; container internal port fixed 8889) |
+| `WEBRTC_ICE_UDP_PORT` | `8189` | unused — no equivalent env var, MediaMTX's own default | ✓ (via `.env`) — host and container ports are kept equal; if changed, also update `webrtcLocalUDPAddress` in `docker/mediamtx.yml` to match |
 | `MEDIAMTX_PATH` | _(auto)_ | override native binary path | unused |
-| `MEDIAMTX_MANAGED` | `1` | `1` (this process spawns mediamtx) | `0` (compose owns the mediamtx container) |
-| `MEDIAMTX_API_URL` | _(unset)_ | unused | `http://mediamtx:9997` (compose) |
-| `FFMPEG_PATH` / `FFPROBE_PATH` | _(auto)_ | override bundled binaries | override bundled binaries |
-| `DATA_DIR` | `./data` | ✓ | `/app/data` (named volume `camera-simulator-data`) |
-| `MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | ✓ | ✓ |
-| `MAX_CONCURRENT_TRANSCODES` | `4` | ✓ | ✓ |
-| `TRANSCODE_LIMIT_POLICY` | `warn` | `warn` proceeds past the limit + logs a warn event; `reject` returns 409 | same |
-| `ON_DEMAND_GRACE_MS` | `10000` | how long MediaMTX keeps an on-demand ffmpeg alive after the last viewer leaves | same |
-| `POLL_INTERVAL_MS` | `1000` | ✓ | ✓ |
-| `WHEP_PROXY` | `0` | set `1` to enable the `/whep/*` same-origin CORS fallback | same |
+| `MEDIAMTX_MANAGED` | `1` | `1` (this process spawns mediamtx) | always `0`, hardcoded in compose (topology invariant) |
+| `MEDIAMTX_API_URL` | _(unset)_ | unused | always `http://mediamtx:9997`, hardcoded (must match `MEDIAMTX_API_PORT`'s fixed value above) |
+| `FFMPEG_PATH` / `FFPROBE_PATH` | _(auto)_ | override bundled binaries | not passed through — bundled binaries only |
+| `DATA_DIR` | `./data` | ✓ | not configurable — container path is fixed to the named volume mount target (`camera-simulator-data`) |
+| `MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | ✓ | ✓ (via `.env`) |
+| `MAX_CONCURRENT_TRANSCODES` | `4` | ✓ | ✓ (via `.env`) |
+| `TRANSCODE_LIMIT_POLICY` | `warn` | `warn` proceeds past the limit + logs a warn event; `reject` returns 409 | ✓ (via `.env`) |
+| `ON_DEMAND_GRACE_MS` | `10000` | how long MediaMTX keeps an on-demand ffmpeg alive after the last viewer leaves | ✓ (via `.env`) |
+| `POLL_INTERVAL_MS` | `1000` | ✓ | ✓ (via `.env`) |
+| `WHEP_PROXY` | `0` | set `1` to enable the `/whep/*` same-origin CORS fallback | ✓ (via `.env`) |
 
 ## Testing
 

@@ -5,9 +5,19 @@ services:
     volumes:
       - ./docker/mediamtx.yml:/mediamtx.yml:ro
     ports:
-      - '8554:8554' # RTSP
-      - '8889:8889' # WebRTC/WHEP signalling
-      - '8189:8189/udp' # WebRTC ICE/media
+      # Host side only -- container always listens on its fixed internal
+      # port (matching docker/mediamtx.yml, which is a static file, not
+      # env-templated). Safe to remap independently of the container side.
+      - '${RTSP_PORT:-8554}:8554' # RTSP
+      - '${WEBRTC_PORT:-8889}:8889' # WebRTC/WHEP signalling
+      # WebRTC ICE/media (UDP): unlike the two ports above, host and
+      # container MUST stay equal -- MediaMTX advertises its own internal
+      # webrtcLocalUDPAddress port (docker/mediamtx.yml) as the ICE
+      # candidate, so a host-published port that differs from the
+      # container's would advertise a port the browser can't actually
+      # reach. If you change this, also update webrtcLocalUDPAddress in
+      # docker/mediamtx.yml to the same value.
+      - '${WEBRTC_ICE_UDP_PORT:-8189}:${WEBRTC_ICE_UDP_PORT:-8189}/udp'
     # No Docker-native healthcheck: the official image is FROM scratch (no
     # shell/curl/wget to run one). The `app` service's own boot-time retry
     # loop against the Control API (server/src/mediamtx/external-mediamtx-supervisor.ts)
@@ -19,15 +29,33 @@ services:
     depends_on:
       - mediamtx
     environment:
+      # Deployment-topology invariants for Docker Compose specifically --
+      # deliberately NOT sourced from .env (a stray NODE_ENV=development
+      # there, e.g. from a native-oriented .env, must never downgrade this
+      # to non-production; MEDIAMTX_MANAGED must always be '0' here).
       NODE_ENV: production
       MEDIAMTX_MANAGED: '0'
+      # Not parametrized: would also require templating docker/mediamtx.yml's
+      # apiAddress (currently a static file), and this port is never
+      # published to the host anyway, so there's no conflict to avoid.
       MEDIAMTX_API_URL: http://mediamtx:9997
-      PUBLIC_HOST: localhost
-      RTSP_PORT: '8554'
+      HOST: ${HOST:-0.0.0.0}
+      # Default 'localhost' (not .env.example's native default of
+      # 127.0.0.1) -- required for WebRTC preview on Docker Desktop, see
+      # docker/mediamtx.yml's webrtcAdditionalHosts comment. If your .env
+      # sets PUBLIC_HOST for native use, override it explicitly here too.
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      RTSP_PORT: ${RTSP_PORT:-8554}
       MEDIAMTX_API_PORT: '9997'
-      WEBRTC_PORT: '8889'
+      WEBRTC_PORT: ${WEBRTC_PORT:-8889}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-2147483648}
+      MAX_CONCURRENT_TRANSCODES: ${MAX_CONCURRENT_TRANSCODES:-4}
+      TRANSCODE_LIMIT_POLICY: ${TRANSCODE_LIMIT_POLICY:-warn}
+      ON_DEMAND_GRACE_MS: ${ON_DEMAND_GRACE_MS:-10000}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-1000}
+      WHEP_PROXY: ${WHEP_PROXY:-0}
     ports:
-      - '3000:3000'
+      - '${PORT:-3000}:3000'
     volumes:
       - camera-simulator-data:/app/data
 

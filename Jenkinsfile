@@ -71,7 +71,15 @@ pipeline {
       steps {
         // No registry push, no SSH: the Jenkins host IS the deploy target.
         // Never add -v here — it would delete the camera-simulator-data volume.
-        sh 'docker compose up -d --build'
+        // docker-compose.yml's ${VAR} placeholders (ports, limits, etc. —
+        // see .env.example) are resolved from a Jenkins "Secret file"
+        // credential rather than a plaintext .env sitting in the workspace.
+        // --env-file points compose straight at Jenkins' own temp copy of
+        // it (auto-deleted when this block exits); nothing is written to
+        // disk here beyond what Jenkins itself manages.
+        withCredentials([file(credentialsId: 'camera-simulator-env', variable: 'ENV_FILE')]) {
+          sh 'docker compose --env-file "$ENV_FILE" up -d --build'
+        }
       }
     }
   }

@@ -137,9 +137,10 @@ Push to any branch/PR
 
 ## Security Considerations
 
-- No secrets/credentials stored in `Jenkinsfile` — no registry or SSH creds needed since Jenkins host is the deploy target.
+- No registry or SSH creds needed since Jenkins host is the deploy target.
 - Git checkout credentials (if repo is private) are Jenkins job-level config, not in the Jenkinsfile itself — configured via Jenkins credentials store during manual job setup (step 3).
 - `docker.image('node:24-slim').inside` runs arbitrary apt/npm installs as root inside the ephemeral container — scoped to the container only, discarded after the stage; does not affect the host.
+- **`.env` (docker-compose's `${VAR}` config — ports, limits, etc.) is sourced from a Jenkins "Secret file" credential** (`credentialsId: 'camera-simulator-env'`), not committed and never written to the persistent workspace: `withCredentials([file(...)])` + `docker compose --env-file "$ENV_FILE"` points compose straight at Jenkins' own auto-cleaned temp copy. Requires a one-time manual Jenkins setup: Manage Jenkins → Credentials → Add Credentials → Kind "Secret file" → upload the real `.env` → ID `camera-simulator-env`. Needs the Credentials Binding plugin (bundled by default in most Jenkins installs).
 
 ## Next Steps
 
