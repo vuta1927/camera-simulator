@@ -19,11 +19,17 @@ pipeline {
         // doesn't force-replace a conflicting directory with the tracked
         // file of the same name.
         sh '''
+          set -e
+          echo "--- whoami/id ---"
+          whoami; id
           if [ -d docker/mediamtx.yml ]; then
             echo "docker/mediamtx.yml is a stale directory, not the tracked file -- repairing"
             rm -rf docker/mediamtx.yml
             git checkout -- docker/mediamtx.yml
           fi
+          echo "--- post-checkout+self-heal state ---"
+          ls -la docker/
+          stat docker/mediamtx.yml
         '''
       }
     }
@@ -55,7 +61,9 @@ pipeline {
         // fixed (confirmed: identical overlay2 hash in the error both
         // times). `down` has no `-v`, so camera-simulator-data is untouched.
         withCredentials([file(credentialsId: 'camera-simulator-env', variable: 'ENV_FILE')]) {
+          sh 'echo "--- pre-down state ---"; ls -la docker/; stat docker/mediamtx.yml'
           sh 'docker compose --env-file "$ENV_FILE" down'
+          sh 'echo "--- post-down/pre-up state ---"; ls -la docker/; stat docker/mediamtx.yml'
           sh 'docker compose --env-file "$ENV_FILE" up -d --build'
         }
       }
