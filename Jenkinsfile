@@ -9,6 +9,22 @@ pipeline {
     stage('Checkout') {
       steps {
         checkout scm
+        // Self-heal a stale directory at this exact path: if
+        // docker/mediamtx.yml (a bind-mount SOURCE for the mediamtx
+        // service) was ever missing here during a prior `docker compose
+        // up`, Docker auto-creates missing bind-mount sources as empty
+        // directories (create_host_path) -- and since this workspace is
+        // deliberately never wiped (see bottom comment), that directory
+        // would otherwise persist forever, because a plain `checkout scm`
+        // doesn't force-replace a conflicting directory with the tracked
+        // file of the same name.
+        sh '''
+          if [ -d docker/mediamtx.yml ]; then
+            echo "docker/mediamtx.yml is a stale directory, not the tracked file -- repairing"
+            rm -rf docker/mediamtx.yml
+            git checkout -- docker/mediamtx.yml
+          fi
+        '''
       }
     }
 
