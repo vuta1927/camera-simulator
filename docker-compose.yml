@@ -11,20 +11,30 @@ services:
       context: ./docker
       dockerfile: mediamtx.Dockerfile
     restart: unless-stopped
+    environment:
+      # MediaMTX's native MTX_* env overrides keep the container's LISTEN
+      # ports in lockstep with the host-PUBLISHED ports below. Without
+      # this, remapping RTSP_PORT in .env broke publishing: the app dials
+      # rtsp://mediamtx:${RTSP_PORT} on the compose network (container
+      # side), but the container kept listening on the baked-in default
+      # while only the host mapping moved -> connection refused. One
+      # variable now drives both sides. Same for WHEP signalling and the
+      # ICE/media UDP port (whose advertised candidate must match reality).
+      MTX_RTSPADDRESS: ':${RTSP_PORT:-8554}'
+      MTX_WEBRTCADDRESS: ':${WEBRTC_PORT:-8889}'
+      MTX_WEBRTCLOCALUDPADDRESS: ':${WEBRTC_ICE_UDP_PORT:-8189}'
+      # ICE candidate host advertised to browsers. Must be an address the
+      # BROWSER can reach -- PUBLIC_HOST (e.g. the server's LAN IP), not
+      # the container IP. Baked default is 'localhost', which only works
+      # for a browser on the same machine.
+      MTX_WEBRTCADDITIONALHOSTS: '${PUBLIC_HOST:-localhost}'
     ports:
-      # Host side only -- container always listens on its fixed internal
-      # port (matching docker/mediamtx.yml, which is a static file, not
-      # env-templated). Safe to remap independently of the container side.
-      - '${RTSP_PORT:-8554}:8554' # RTSP
-      - '${WEBRTC_PORT:-8889}:8889' # WebRTC/WHEP signalling
-      # WebRTC ICE/media (UDP): unlike the two ports above, host and
-      # container MUST stay equal -- MediaMTX advertises its own internal
-      # webrtcLocalUDPAddress port (docker/mediamtx.yml) as the ICE
-      # candidate, so a host-published port that differs from the
-      # container's would advertise a port the browser can't actually
-      # reach. If you change this, also update webrtcLocalUDPAddress in
-      # docker/mediamtx.yml to the same value.
-      - '${WEBRTC_ICE_UDP_PORT:-8189}:${WEBRTC_ICE_UDP_PORT:-8189}/udp'
+      # Host and container sides use the SAME variable on purpose -- the
+      # MTX_* overrides above move the container's listen port together
+      # with the host publish, so app-internal dials and public URLs agree.
+      - '${RTSP_PORT:-8554}:${RTSP_PORT:-8554}' # RTSP
+      - '${WEBRTC_PORT:-8889}:${WEBRTC_PORT:-8889}' # WebRTC/WHEP signalling
+      - '${WEBRTC_ICE_UDP_PORT:-8189}:${WEBRTC_ICE_UDP_PORT:-8189}/udp' # WebRTC ICE/media
     # No Docker-native healthcheck: the official image is FROM scratch (no
     # shell/curl/wget to run one). The `app` service's own boot-time retry
     # loop against the Control API (server/src/mediamtx/external-mediamtx-supervisor.ts)

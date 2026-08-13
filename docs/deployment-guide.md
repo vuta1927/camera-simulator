@@ -97,12 +97,12 @@ docker compose up -d --build
 |---|---|---|---|
 | `PORT` | `3000` | ✓ | host-side publish only (`${PORT}:3000`) — container always listens on 3000 internally |
 | `HOST` | `0.0.0.0` | ✓ | ✓ (via `.env`) |
-| `PUBLIC_HOST` | `127.0.0.1` | ✓ | via `.env`, but Docker's own fallback is `localhost` (not `127.0.0.1`) when unset/empty — required for WebRTC preview on Docker Desktop |
+| `PUBLIC_HOST` | `127.0.0.1` | ✓ | via `.env`, Docker fallback `localhost` when unset/empty. Set to the address clients actually use (e.g. the server's LAN IP) — drives UI-shown RTSP/WHEP URLs **and** the WebRTC ICE candidate host (`MTX_WEBRTCADDITIONALHOSTS`); `localhost` only works for a browser on the server itself |
 | `NODE_ENV` | `development` | set `production` for `npm start` | always `production`, hardcoded in compose — never sourced from `.env`, so a native-oriented `.env` can't accidentally downgrade a Docker deployment |
-| `RTSP_PORT` | `8554` | ✓ | ✓ (via `.env`, host-side publish; container internal port is fixed 8554, matching `docker/mediamtx.yml`) |
-| `MEDIAMTX_API_PORT` | `9997` | ✓ | not configurable — hardcoded, internal-only (never published to host); changing it would also require templating `docker/mediamtx.yml`'s `apiAddress`, not done |
-| `WEBRTC_PORT` | `8889` | ✓ | ✓ (via `.env`, host-side publish; container internal port fixed 8889) |
-| `WEBRTC_ICE_UDP_PORT` | `8189` | unused — no equivalent env var, MediaMTX's own default | ✓ (via `.env`) — host and container ports are kept equal; if changed, also update `webrtcLocalUDPAddress` in `docker/mediamtx.yml` to match |
+| `RTSP_PORT` | `8554` | ✓ | ✓ (via `.env`) — one variable drives host publish, container listen port (`MTX_RTSPADDRESS` override), and the app's internal publish target, so they can never diverge |
+| `MEDIAMTX_API_PORT` | `9997` | ✓ | not configurable — hardcoded, internal-only (never published to host) |
+| `WEBRTC_PORT` | `8889` | ✓ | ✓ (via `.env`) — same lockstep mechanism as `RTSP_PORT` (`MTX_WEBRTCADDRESS`) |
+| `WEBRTC_ICE_UDP_PORT` | `8189` | unused — no equivalent env var, MediaMTX's own default | ✓ (via `.env`) — same lockstep mechanism (`MTX_WEBRTCLOCALUDPADDRESS`), no manual `docker/mediamtx.yml` edit needed |
 | `MEDIAMTX_PATH` | _(auto)_ | override native binary path | unused |
 | `MEDIAMTX_MANAGED` | `1` | `1` (this process spawns mediamtx) | always `0`, hardcoded in compose (topology invariant) |
 | `MEDIAMTX_API_URL` | _(unset)_ | unused | always `http://mediamtx:9997`, hardcoded (must match `MEDIAMTX_API_PORT`'s fixed value above) |

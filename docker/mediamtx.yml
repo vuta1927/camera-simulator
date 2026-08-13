@@ -3,7 +3,13 @@
 # (NOT bind-mounted — the CI deploy runs compose from inside a Jenkins
 # container against the host's Docker daemon, where workspace bind-mount
 # paths don't resolve). Edits here take effect on the next
-# `docker compose up -d --build`. Differs from the native config written at runtime by
+# `docker compose up -d --build`.
+#
+# Ports/hosts here are DEFAULTS: docker-compose.yml overrides
+# rtspAddress/webrtcAddress/webrtcLocalUDPAddress/webrtcAdditionalHosts at
+# runtime via MediaMTX's native MTX_* env vars, keyed to the same .env
+# variables that drive the host port publishing — see the mediamtx
+# service's `environment:` block. Differs from the native config written at runtime by
 # `server/src/mediamtx/config-generator.ts` in two ways, both required by
 # running mediamtx in its own container rather than as a supervised child
 # process of the app:
